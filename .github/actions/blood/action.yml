@@ -3,18 +3,18 @@ description: Puts the Blood compiler on PATH and its licenses in $BLOOD_LICENSES
 runs:
   using: composite
   steps:
-    - name: Download Blood 0.0.22
+    - name: Download Blood 0.0.25
       shell: bash
       run: |
         set -eu
         case "$RUNNER_OS" in
-          Linux) name=linux-x86_64 sum=f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b ;;
-          macOS) name=macos-arm64 sum=c25990eff1787df0a1be04a66173f5f46c32d0c9c90766ec3b28a70d6f17d5c4 ;;
+          Linux) name=linux-x86_64 sum=0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84 ;;
+          macOS) name=macos-arm64 sum=d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566 ;;
           *) echo "No Blood for $RUNNER_OS" >&2; exit 1 ;;
         esac
         dir="$RUNNER_TEMP/blood"
         mkdir -p "$dir/licenses"
-        curl -fsSL --retry 3 "https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-$name.tar.gz" -o "$dir/dist.tgz"
+        curl -fsSL --retry 3 "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-$name.tar.gz" -o "$dir/dist.tgz"
         echo "$sum  $dir/dist.tgz" | shasum -a 256 -c
         tar -xzf "$dir/dist.tgz" -C "$dir"
         cp "$dir/LICENSE" "$dir/licenses/Blood-LICENSE.txt"

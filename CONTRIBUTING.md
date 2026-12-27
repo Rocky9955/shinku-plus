@@ -12,7 +12,7 @@ Only add what the app makes or downloads again by itself, never profiles, saved 
 
 ## Build
 
-You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.22 on every system.
+You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.25 on every system.
 
 ### Windows
 
