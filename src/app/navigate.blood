@@ -22,6 +22,7 @@ fn App.go(mut a: App, node: u32) {
     a.map.cells = []
     a.map.focus = node
     if !a.reading() { a.refilter() }
+    a.list.from_top()
     a.lay_out(true)
     a.settle_in(if inward { 46.0 } else { -46.0 })
 

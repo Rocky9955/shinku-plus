@@ -20,7 +20,8 @@ priv fn selection_review(a: App, mut v: ui.View<Msg>, w: f32) {
 priv fn selected_path(a: App, mut v: ui.View<Msg>, w: f32, node: u32) {
     v.col("selected$node", ui.Box { w: .Fixed(w), gap: 4.0, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 14.0 } }) { mut v =>
         v.row("head", ui.Box { w: .Fixed(w) }) { mut v =>
-            let name = fit(mut v, a.disk.name(node), w - 90.0, ui.Font.sized(13.0, ui.FACE_SEMIBOLD), .Middle)
+            let known = if a.disk.item_at(node) is .Some(i) { title(a.disk, a.disk.items[i]) } else { a.disk.name(node) }
+            let name = fit(mut v, known, w - 90.0, ui.Font.sized(13.0, ui.FACE_SEMIBOLD), .Middle)
             say(mut v, "name", name, 13.0, ui.FACE_SEMIBOLD, 1.0)
             v.space()
             say(mut v, "size", size_text(a.disk.bytes(node)), 13.0, ui.FACE_MEDIUM, 0.82)

@@ -45,17 +45,14 @@ test "the search field narrows the map and Reset brings it back" {
     assert a.list.filters.query == "" && !a.map.matches_only && a.map.cells.len() == 1
 }
 
-test "size, age, category and text narrow the same list that the map and the pages use" {
+test "size, age, category and text narrow the same list that the map uses" {
     let a = project_folders()
     assert a.list.results.len() == 5 && a.disk.items[a.list.results[0].to_u64()].node == 6
-    assert a.page_size() == 3
-    a.act(.List(.Page(false)))
-    assert a.list.page == 0
-    a.act(.List(.Page(true)))
-    a.act(.List(.Page(true)))
-    assert a.list.page == 1
+    a.act(.List(.More))
+    let start = a.list.start
+    assert a.list.rows == 2 * ROWS_AT_ONCE
     a.act(.List(.Sort))
-    assert a.list.page == 0 && a.disk.items[a.list.results[0].to_u64()].node == 2
+    assert a.list.rows == ROWS_AT_ONCE && a.list.start != start && a.disk.items[a.list.results[0].to_u64()].node == 2
     a.act(.List(.Sort))
     assert a.disk.items[a.list.results[0].to_u64()].node == 6
 
@@ -90,7 +87,7 @@ test "the list shows between three and seven rows" {
     let a = project_folders()
     for (height, rows) in [(400.0f32, 3u64), (640.0, 3), (720.0, 5), (792.0, 7), (2000.0, 7)] {
         a.window.h = height
-        assert a.page_size() == rows
+        assert a.rows_shown() == rows
     }
 }
 

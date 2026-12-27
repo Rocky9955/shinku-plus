@@ -19,7 +19,7 @@ priv fn panel(a: App, mut v: ui.View<Msg>) {
 
 /// The lists that cover the panel come first.
 priv fn panel_body(a: App, mut v: ui.View<Msg>, w: f32) {
-    if a.panel.cover == .DeleteMode || a.panel.cover == .DeleteForever { removal_panel(a, mut v, w) }
+    if a.panel.cover == .DeleteMode { removal_panel(a, mut v, w) }
     else if a.reading() {
         v.scroll("scanKinds", ui.Box { w: .Fixed(w), h: .Fill }) { mut v => category_rows(a, mut v, w) }
     }

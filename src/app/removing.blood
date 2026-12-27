@@ -34,12 +34,12 @@ priv fn App.remove_job(a: App, node: u32) -> Job {
     .Remove { node, path: a.disk.path(node), identity: a.disk.identity(node), forever: a.removal.mode == .Forever }
 }
 
-/// Removes the picked folder, on the second request.
+/// Removes the picked folder. Deleting for good takes a second request; the bin gives it back.
 fn App.remove_picked(mut a: App) {
     if !a.idle() { return }
     let .Some(it) = a.item() else { return }
     if !a.can_remove(it.node) { return }
-    if !a.removal.confirm(.Folder(it.node)) { return }
+    if a.removal.mode == .Forever && !a.removal.confirm(.Folder(it.node)) { return }
     a.activity = .Removing(it.node)
     a.outbox.jobs.push(a.remove_job(it.node))
 }
@@ -87,6 +87,7 @@ priv fn App.selection_answered(mut a: App, node: u32, move problem: str) {
     let done = if a.removal.mode == .Forever { "deleted" } else { "moved to the ${bin_name()}" }
     a.panel.note = if progress.failed == 0 { "${size_text(moved)} $done." }
         else { "${size_text(moved)} $done · ${progress.failed} failed: ${progress.problem}" }
+    a.panel.bin_note = if a.removal.mode == .Bin && moved > 0 { a.panel.note.clone() } else { "" }
     a.choice = .Nothing
     a.after_removal(moved)
 }
@@ -105,6 +106,7 @@ priv fn App.folder_answered(mut a: App, node: u32, move problem: str) {
     a.panel.note = if in_wsl { "$size deleted in WSL. Compact its disk file to give the space back." }
         else if a.removal.mode == .Forever { "$size deleted." }
         else { "$size is in the ${bin_name()}. Empty it to free the space." }
+    a.panel.bin_note = if a.removal.mode == .Bin { a.panel.note.clone() } else { "" }
     a.after_removal(bytes)
 }
 

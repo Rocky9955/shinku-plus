@@ -9,6 +9,7 @@ fn App.on_folder(mut a: App, msg: FolderMsg) {
         .Reveal => a.reveal()
         .Open => a.use_folder(false)
         .CopyPath => a.use_folder(true)
+        .OpenBin => a.outbox.jobs.push(.Desktop(.Bin))
     }
 }
 

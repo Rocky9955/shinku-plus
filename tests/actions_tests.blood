@@ -108,7 +108,7 @@ test "the keys do what the buttons do" {
 }
 
 test "Escape reaches the window and takes a confirmation back" {
-    let a = tree_app(.Bin)
+    let a = tree_app(.Forever)
     a.act(.Select(.Pick(ALPHA)))
     a.act(.Removal(.Remove))
     desk_key(mut a, .Escape, ui.Mods {})

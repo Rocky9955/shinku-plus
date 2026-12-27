@@ -7,7 +7,7 @@ priv fn largest_files_list(a: App, mut v: ui.View<Msg>, w: f32) {
         v.space()
         small_button(mut v, "folders", "Review folders", 110.0, 24.0, false, .ThreeD(.SwapList))
     }
-    let count = std.num.min(a.page_size(), a.three_d.files.len())
+    let count = std.num.min(a.rows_shown(), a.three_d.files.len())
     if count == 0 {
         say(mut v, "no-files", if a.three_d.large { "No file reaches 1 GB" } else { "Files below 1 MB are summed up" }, 12.0, ui.FACE_MEDIUM, 0.7)
     }

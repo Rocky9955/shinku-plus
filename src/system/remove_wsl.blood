@@ -46,4 +46,4 @@ priv fn remove_in_wsl(name: str, inner: str, identity: FolderId) -> str needs { 
 
 pub const DONE_IN_WSL: str = "removed"
 
-priv const WSL_NO_BIN: str = "WSL has no Recycle Bin. Shinku can only delete this for good."
+priv const WSL_NO_BIN: str = "WSL has no Recycle Bin, only deleting for good."

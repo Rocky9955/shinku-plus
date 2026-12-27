@@ -1,4 +1,4 @@
-/// The list of what can go: its filters, order and pages, and the worktrees in it.
+/// The list of what can go: its filters and order, and the worktrees in it.
 namespace shinku
 
 /// The choices of the age filter, in days. The first one sets no limit.
@@ -6,12 +6,21 @@ pub const AGES: [u64; 5] = [0, 30, 90, 180, 365]
 
 @derive(Copy, Eq) pub enum Order { Largest, Oldest }
 
+/// More rows than this at a time only slow the frame down.
+const ROWS_AT_ONCE: u64 = 100
+
+/// From one row to the next.
+const ROW_STEP: f32 = 36.0
+
 pub struct ItemList {
     filters: Filters = Filters {}
     /// The matching items, as indices into `disk.items`.
     results: Vec<u32> = []
     order: Order = .Largest
-    page: u64 = 0
+    /// How many rows are drawn, when there are that many.
+    rows: u64 = ROWS_AT_ONCE
+    /// Counts the lists that start at the top again.
+    start: u64 = 0
     /// What Git said about each checked worktree.
     reviews: std.Map<u32, Review> = std.Map.new()
 }
@@ -30,8 +39,9 @@ fn App.on_list(mut a: App, msg: ListMsg) {
         .Sort => {
             a.list.order = if a.list.order == .Largest { .Oldest } else { .Largest }
             a.collect_results()
+            a.list.from_top()
         }
-        .Page(next) => a.turn_page(next)
+        .More => a.list.rows += ROWS_AT_ONCE
         .TouchCategory { kind, x } => a.touch_category(kind, x)
     }
 }
@@ -54,17 +64,20 @@ fn App.collect_results(mut a: App) {
         matched.sort_by(|x, y| items[x.to_u64()].changed.cmp(items[y.to_u64()].changed).then(x.cmp(y)))
     }
     a.list.results = move matched
-    a.list.page = 0
 }
 
-/// Rows on a page of the list. The window has 540 points of other things, and a row takes 36.
-fn App.page_size(a: App) -> u64 { std.num.clamp(((a.window.h - 540.0) / 36.0).to_i64(), 3i64, 7i64).to_u64() }
-
-priv fn App.turn_page(mut a: App, next: bool) {
-    if next {
-        if (a.list.page + 1) * a.page_size() < a.list.results.len() { a.list.page += 1 }
-    } else if a.list.page > 0 { a.list.page -= 1 }
+/// Forgets how far the list was scrolled.
+fn ItemList.from_top(mut l: ItemList) {
+    l.rows = ROWS_AT_ONCE
+    l.start += 1
 }
+
+/// The height of the rows that show at once: the window has 540 points of other things. It cuts a
+/// row in half where it can, to say that there is more below.
+fn App.list_height(a: App) -> f32 { std.num.clamp(a.window.h - 540.0, 3.0 * ROW_STEP, 7.5 * ROW_STEP) }
+
+/// The whole rows that fit into it.
+fn App.rows_shown(a: App) -> u64 { (a.list_height() / ROW_STEP).to_u64() }
 
 priv fn App.filters_changed(mut a: App) {
     a.choice = .Nothing
@@ -72,6 +85,7 @@ priv fn App.filters_changed(mut a: App) {
     a.panel.note = ""
     a.map.end_zoom()
     a.refilter()
+    a.list.from_top()
     a.lay_out(true)
 }
 

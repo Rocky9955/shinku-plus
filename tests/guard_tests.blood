@@ -115,6 +115,7 @@ test "folders in WSL follow the rules of Linux, and only go for good" {
     let cache = "//wsl.localhost/Ubuntu/home/x/.npm/_cacache"
     assert keep_reason(cache, id, true, "C:/Users/x", "") == ""
     assert keep_reason(cache, id, false, "C:/Users/x", "") == WSL_NO_BIN
+    for forever in [false, true] { assert keep_reason(cache, FolderId {}, forever, "C:/Users/x", "") == KEEP_UNSURE }
     assert keep_reason(cache, FolderId {}, true, "C:/Users/x", "") != ""
 }
 

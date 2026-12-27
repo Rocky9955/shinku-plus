@@ -11,11 +11,11 @@ namespace shinku
     Release { x: f32, y: f32 }
 }
 
-@derive(Copy, Eq) pub enum SelectMsg { Pick(u32), Toggle(u32), Review, Clear }
+@derive(Copy, Eq) pub enum SelectMsg { Pick(u32), Toggle(u32), All, Review, Clear }
 
 @derive(Eq) pub enum ListMsg {
     Worktrees(bool), CheckWorktree(bool)
-    Search(str), Size(u64), Age(u64), Category(Kind), AppGroup(str), Reset, MatchesOnly(bool), Sort, Page(bool)
+    Search(str), Size(u64), Age(u64), Category(Kind), AppGroup(str), Reset, MatchesOnly(bool), Sort, More
     /// The pointer moves over the row of a category, at a fraction of its width.
     TouchCategory { kind: Kind, x: f32 }
 }
@@ -23,15 +23,15 @@ namespace shinku
 @derive(Copy, Eq) pub enum RemovalMsg {
     /// A request to remove the picked folder, or the reviewed selection.
     Remove, RemoveSelected
-    /// Opens or closes the page about delete mode.
+    /// Opens or closes the page with the modes.
     ModePage
-    AskForever, Allow(DeleteMode)
+    Allow(DeleteMode)
 }
 
 @derive(Copy, Eq) pub enum ThreeDMsg { Show(bool), Replay, Pause, Detail, Large, Trace(u32), PickTraced, SwapList }
 
 /// Actions on the picked folder, or the one on the map.
-@derive(Copy, Eq) pub enum FolderMsg { Reveal, Open, CopyPath }
+@derive(Copy, Eq) pub enum FolderMsg { Reveal, Open, CopyPath, OpenBin }
 
 @derive(Copy, Eq) pub enum ScanMsg { Rescan, WakeWsl, Unreadable, ShowUnreadable(u32) }
 
@@ -56,6 +56,8 @@ pub enum DesktopJob {
     Reveal { path: str }
     Open { path: str }
     Page { address: str }
+    /// Shows the Recycle Bin or the Trash.
+    Bin
 }
 
 /// Work that must not hold up the window.

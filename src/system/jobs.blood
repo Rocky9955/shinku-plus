@@ -27,6 +27,7 @@ priv fn do_on_desktop(move job: DesktopJob) needs { std.sys.Process, std.sys.Fs 
         .Reveal { path } => reveal_path(usual_path(path))
         .Open { path } => open_folder(usual_path(path))
         .Page { address } => open_page(address)
+        .Bin => open_bin()
     }
 }
 
@@ -52,6 +53,12 @@ priv fn open_folder(path: str) needs { std.sys.Process } {
 priv fn open_page(address: str) needs { std.sys.Process } {
     let program = if std.os.target_os() == 2 { EXPLORER } else if std.os.target_os() == 1 { "/usr/bin/open" } else { "xdg-open" }
     let _ = run_tool(program, [address.clone()])
+}
+
+priv fn open_bin() needs { std.sys.Process } {
+    if std.os.target_os() == 2 { let _ = run_tool(EXPLORER, ["shell:RecycleBinFolder"]) }
+    else if std.os.target_os() == 1 { let _ = run_tool("/usr/bin/osascript", ["-e", "tell application \"Finder\"", "-e", "open trash", "-e", "activate", "-e", "end tell"]) }
+    else { let _ = run_tool("xdg-open", ["trash:///"]) }
 }
 
 /// Runs a program without a shell. Returns what went wrong, or nothing.

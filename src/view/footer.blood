@@ -65,6 +65,7 @@ priv fn describe_target(a: App, mut s: Status) {
     s.right = if a.disk.item_at(node) is .Some(ix) { "$size ${a.disk.items[ix].kind.label()}" }
         else if a.disk.reclaimable(node) > 0 { "${size_text(a.disk.reclaimable(node))} of $size to review" }
         else { size }
+    if a.choice is .Selection(_) && !a.can_remove(node) { s.right = "Clear the selection to open it" }
 }
 
 priv fn status(a: App, mut v: ui.View<Msg>, w: f32) {

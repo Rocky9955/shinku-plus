@@ -6,15 +6,16 @@ namespace shinku
     None
     /// The folders that could not be read.
     Unreadable
-    /// What delete mode is, and the warning before deleting for good.
+    /// What may happen to folders: nothing, the bin, or deleting for good.
     DeleteMode
-    DeleteForever
 }
 
 pub struct Panel {
     cover: Cover = .None
     /// The outcome of the last removal, or why there was none.
     note: str = ""
+    /// The last note about folders that are in the bin now. It gets a button that opens the bin.
+    bin_note: str = ""
     /// In 3D, list the folders to review instead of the largest files.
     folders_in_3d: bool = false
 }
@@ -33,7 +34,7 @@ fn App.cover_swallows(mut a: App, msg: Msg) -> bool {
 priv fn Cover.stays_for(c: Cover, msg: Msg) -> bool {
     match msg {
         .Map(.Hover { .. }) | .Map(.Leave) | .List(.TouchCategory { .. }) | .Folder(.CopyPath) | .Update(.Press) => true
-        .Removal(.ModePage) | .Removal(.AskForever) | .Removal(.Allow(_)) => c == .DeleteMode || c == .DeleteForever
+        .Removal(.ModePage) | .Removal(.Allow(_)) => c == .DeleteMode
         .Scan(.Unreadable) | .Scan(.ShowUnreadable(_)) | .Folder(.Open) => c == .Unreadable
         _ => false
     }

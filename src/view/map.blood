@@ -52,11 +52,12 @@ priv fn on_map(r: ui.Rect, full: ui.Rect) -> bool {
 /// the other, so that halos lie over all cells and labels over the halos.
 priv fn paint_cells(a: App, mut v: ui.View<Msg>, cs: Vec<Cell>, from: ui.Rect, to: ui.Rect, full: ui.Rect, alpha: f32) {
     let mac = std.os.target_os() == 1
+    let selecting = a.choice is .Selection(_)
     for c in cs {
         let k = alpha * c.opacity
         let r = carry(c.place.drawn, from, to)
         if k < 0.01 || !on_map(r, full) { continue }
-        let picked = a.picked() == Option.Some(c.node)
+        let picked = a.picked() == Option.Some(c.node) || selecting && c.liquid.level > 0.0 && a.is_selected(c.node)
         if mac {
             let hot = a.pointer.over == Option.Some(c.outer) && c.node != REST
             let _ = v.paint_rect(fill_mark(c, r, k, hot, picked, a.looks.time))
@@ -86,4 +87,17 @@ priv fn paint_cells(a: App, mut v: ui.View<Msg>, cs: Vec<Cell>, from: ui.Rect, t
         let r = carry(c.place.drawn, from, to)
         if still > 0.02 && r.w > 40.0 && on_map(r, full) { label(a, mut v, c, r, alpha * c.opacity * still) }
     }
+    if !selecting { return }
+    for c in cs {
+        if c.group || c.node == REST || !a.is_selected(c.node) { continue }
+        let r = carry(c.place.drawn, from, to)
+        if r.w >= 26.0 && r.h >= 26.0 && on_map(r, full) { check_mark(mut v, r, alpha * c.opacity) }
+    }
+}
+
+/// The mark in the corner of a cell whose folder is checked.
+priv fn check_mark(mut v: ui.View<Msg>, r: ui.Rect, alpha: f32) {
+    let at = ui.Rect.new(r.x + r.w - 23.0, r.y + 5.0, 18.0, 18.0)
+    let _ = v.paint_rect(ui.PaintRect { at, radius: 5.0, fill: ink(BONE, alpha) })
+    let _ = v.paint_text("✓", ui.PaintText { at: ui.Rect.new(at.x, at.y + 1.0, 18.0, 17.0), color: ink(DEEP, alpha), font: ui.Font.aligned(13.0, ui.FACE_SEMIBOLD, .Center) })
 }

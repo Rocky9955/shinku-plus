@@ -34,6 +34,8 @@ fn App.press_at(mut a: App, x: f32, y: f32) {
     let .Some(i) = a.target(x, y) else { return }
     let node = a.map.cells[i].node
     if a.disk.bytes(node) == 0 { return }
+    // Once something is selected, the map adds to it like the list does.
+    if a.choice is .Selection(_) { a.toggle_selected(node); return }
     a.panel.note = ""
     if a.enterable(node) {
         a.choice = .Nothing
@@ -50,6 +52,7 @@ fn App.release(mut a: App, x: f32, y: f32) {
     a.three_d.drag = .None
     if !(was is .Pressed { .. }) { return }
     let .Some(node) = a.layer_hit(x, y, true) else { return }
+    if a.choice is .Selection(_) { a.toggle_selected(node); return }
     a.panel.note = ""
     if a.enterable(node) {
         a.choice = .Nothing

@@ -66,13 +66,13 @@ Select a category such as **Browsers** or **App caches** to see it grouped by ap
 2. Look for the big red tiles, or select a category on the right. **Matches only** redraws the map with just those folders.
 3. Pick a folder to see what it is, when it last changed and what brings it back.
 4. **Show in File Explorer** takes you there. **Open** (Ctrl+O) and **Copy Path** (Ctrl+Shift+C) work too.
-5. To remove folders with Shinku, turn on **Delete mode** at the top. Pick a folder or check several, and confirm.
+5. To remove a folder, press **Remove…** on its card, or **Delete mode** at the top, and choose between the Recycle Bin and deleting for good. To remove several at once, check them in the list or press **Select all**, add or take out more with a click on the map, and **Review** them.
 
 **Worktrees** lists linked Git worktrees, with their local changes and the state of their pull request, so you can find the ones that are done.
 
 ## Is it safe?
 
-- **Shinku only looks, until you say otherwise.** Delete mode is off each time it starts, and it explains itself before you turn it on. The whole window turns red while it is on.
+- **Shinku only looks, until you say otherwise.** Delete mode is off each time it starts, and its page says what each choice does. The whole window turns red while it is on.
 - **Folders go to the Recycle Bin or the Trash**, where you can restore them. If a folder does not fit there, Shinku leaves it alone. Folders in WSL have no Recycle Bin, so Shinku removes them only when you chose to delete for good.
 - **Deleting for good is a separate choice** with its own warning and a second confirmation for each step. You cannot undo it.
 - **System and personal folders stay, always.** Shinku refuses drives and their top folders, Windows, Program Files, `/usr`, `/etc` and the like, your home and the folders right in it, `.ssh`, `.git`, and itself. It checks that when it shows the button and again right before it acts. On Windows it also asks the system where those folders really are.

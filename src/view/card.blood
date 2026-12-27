@@ -85,9 +85,12 @@ priv fn card_actions(a: App, mut v: ui.View<Msg>, w: f32, node: u32) {
             let style = danger(mut v, asked, if a.reading() { 0.4 } else { 1.0 })
             v.button_box("remove", remove_label(a, asked), .Fixed(w - 84.0), .Fixed(34.0), style, .Removal(.Remove))
         }
+        let other = a.needs_other_mode(node)
+        if other { plain_button(mut v, "mode", if a.removal.mode == .Off { "Remove…" } else { "Change delete mode…" }, w - 84.0, 34.0, .Removal(.ModePage)) }
         let os = std.os.target_os()
-        let label = if can { "Reveal" } else if os == 2 { "Show in File Explorer" } else if std.os.linux() { "Show parent" } else { "Show in Finder" }
-        plain_button(mut v, "reveal", label, if can { 76.0 } else { w }, 34.0, .Folder(.Reveal))
+        let short = can || other
+        let label = if short { "Reveal" } else if os == 2 { "Show in File Explorer" } else if std.os.linux() { "Show parent" } else { "Show in Finder" }
+        plain_button(mut v, "reveal", label, if short { 76.0 } else { w }, 34.0, .Folder(.Reveal))
     }
 }
 
@@ -95,7 +98,6 @@ priv fn remove_label(a: App, asked: bool) -> str {
     if a.reading() { "Scanning…" }
     else if !a.idle() { if a.removal.mode == .Forever { "Deleting…" } else { "Moving…" } }
     else if a.removal.mode == .Forever { if asked { "Confirm: delete for good" } else { "Delete for good" } }
-    else if asked { "Confirm the move" }
     else { "Move to ${bin_name()}" }
 }
 

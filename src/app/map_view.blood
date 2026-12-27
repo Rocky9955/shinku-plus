@@ -48,7 +48,6 @@ pub fn App.resize(mut a: App, w: f32, h: f32) {
     a.window = WindowSize { w, h }
     a.map.end_zoom()
     a.lay_out(false)
-    a.list.page = 0
     // No glide: the map follows the edge of the window.
     for c in mut a.map.cells { c.place.drawn = c.place.rect; c.place.now = c.place.rest }
 }

@@ -49,7 +49,7 @@ fn guard(path: str, home: str, own: str, system: u64) -> str {
 fn keep_reason(path: str, identity: FolderId, forever: bool, home: str, own: str) -> str {
     if wsl_place(std.text.replace(path, "\\", "/")) is .Some(at) {
         let kept = guard(at.1, "", "", 0)
-        return if kept != "" { kept } else if !forever { WSL_NO_BIN } else if identity.ino == 0 { KEEP_UNSURE } else { "" }
+        return if kept != "" { kept } else if identity.ino == 0 { KEEP_UNSURE } else if !forever { WSL_NO_BIN } else { "" }
     }
     let kept = guard(path, home, own, std.os.target_os().to_u64())
     // Drives in the network have no file ids to recognize the folder by.
