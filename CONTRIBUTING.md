@@ -22,7 +22,7 @@ Build the Windows app from WSL, with:
 - [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) on Windows, with **Desktop development with C++**
 
 ```sh
-git clone https://github.com/denizguzel/shinku.git
+git clone https://github.com/handcut-sh/shinku.git
 cd shinku
 tools/build/windows.sh        # writes dist/Shinku.exe
 ```

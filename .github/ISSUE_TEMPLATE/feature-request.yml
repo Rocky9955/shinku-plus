@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an improvement or new capability
+title: "[idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the workflow or frustration you ran into.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested behavior
+      description: How should it work in Shinku?
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Relevant platform(s)
+      multiple: true
+      options:
+        - All platforms
+        - Windows
+        - macOS
+        - Linux
+        - WSL

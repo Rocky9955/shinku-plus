@@ -18,4 +18,4 @@ if [ "$(tools/release/version.sh)" != "$version" ]; then
 fi
 git tag -a "v$version" -m "Shinku $version"
 git push --atomic origin master "v$version"
-echo "Follow the build: https://github.com/denizguzel/shinku/actions"
+echo "Follow the build: https://github.com/handcut-sh/shinku/actions"

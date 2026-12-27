@@ -4,8 +4,8 @@ AppId={{6F0B0C1E-5B0B-4B43-9C0A-3D2A6C7E51F4}
 AppName=Shinku
 AppVersion={#Version}
 AppVerName=Shinku {#Version}
-AppPublisher=Shinku
-AppPublisherURL=https://github.com/denizguzel/shinku
+AppPublisher=Handcut
+AppPublisherURL=https://github.com/handcut-sh/shinku
 VersionInfoVersion={#Version}
 ; For the current user by default, so it needs no administrator.
 PrivilegesRequired=lowest

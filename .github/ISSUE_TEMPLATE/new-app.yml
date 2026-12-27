@@ -1,0 +1,44 @@
+name: Suggest an app or cache folder
+description: Request a new replaceable folder rule for known.blood
+title: "[app] "
+labels: ["app-rule"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Shinku only marks folders that an app rebuilds or downloads again by itself — never profiles, saved games, messages, or login data.
+  - type: input
+    id: app
+    attributes:
+      label: App or tool name
+      placeholder: e.g. Zed, Blender, Docker Desktop
+    validations:
+      required: true
+  - type: input
+    id: path
+    attributes:
+      label: Folder path
+      description: Relative path from home/AppData/Library/cache, or full example path.
+      placeholder: e.g. AppData/Local/ExampleApp/Cache
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - WSL
+    validations:
+      required: true
+  - type: textarea
+    id: recovery
+    attributes:
+      label: What brings this folder back?
+      description: How do you know it is safe to delete? (e.g. "App rebuilds it on next launch" or "Re-downloaded automatically")
+      placeholder: Explain what happens after deleting the folder.
+    validations:
+      required: true

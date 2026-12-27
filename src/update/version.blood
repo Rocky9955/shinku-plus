@@ -4,7 +4,7 @@ namespace shinku
 /// The version of this build. It is set only here: packages and release tags take it from this line.
 pub const VERSION: str = "0.3.1"
 
-priv const RELEASES: str = "https://github.com/denizguzel/shinku/releases"
+priv const RELEASES: str = "https://github.com/handcut-sh/shinku/releases"
 
 /// The numbers of a final release such as `1.2.3`.
 priv fn version_numbers(text: str) -> Option<[u64; 3]> {

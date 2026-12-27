@@ -30,8 +30,8 @@ cat > "$stage/deb/DEBIAN/control" <<CONTROL
 Package: shinku
 Version: $version
 Architecture: amd64
-Maintainer: Shinku <denizguzel@users.noreply.github.com>
-Homepage: https://github.com/denizguzel/shinku
+Maintainer: Handcut <denizguzel@users.noreply.github.com>
+Homepage: https://github.com/handcut-sh/shinku
 Section: utils
 Priority: optional
 Installed-Size: $(du -ks "$root" | cut -f1)

@@ -1,15 +1,15 @@
 namespace shinku
 
 test "only a newer final release of this repository is offered" {
-    let page = "https://github.com/denizguzel/shinku/releases/tag/v"
+    let page = "https://github.com/handcut-sh/shinku/releases/tag/v"
     assert newer_release("${page}0.2.0", "0.1.9") == Option.Some("0.2.0")
     assert newer_release("${page}0.10.0", "0.9.0") == Option.Some("0.10.0")
     assert newer_release("${page}1.0.0", "0.9.9") == Option.Some("1.0.0")
     for same_or_older in ["0.2.0", "0.1.9", "0.0.3"] { assert newer_release("$page$same_or_older", "0.2.0") is .None }
     for odd in ["0.3.0-rc.1", "0.3", "0.3.0.1", "0.3.x", "0..1", "", "0.3.0/../../x", "99999999999999999999.0.0"] { assert newer_release("$page$odd", "0.2.0") is .None }
     // Without a release, GitHub sends `latest` to the list.
-    assert newer_release("https://github.com/denizguzel/shinku/releases", "0.2.0") is .None
-    assert newer_release("https://example.com/denizguzel/shinku/releases/tag/v9.0.0", "0.2.0") is .None
+    assert newer_release("https://github.com/handcut-sh/shinku/releases", "0.2.0") is .None
+    assert newer_release("https://example.com/handcut-sh/shinku/releases/tag/v9.0.0", "0.2.0") is .None
     assert version_numbers(VERSION).is_some()
 }
 
@@ -54,5 +54,5 @@ test "the update button installs, then restarts, and falls back to the page" {
     b.take(.Update(.Finished { problem: "the download failed" }))
     b.act(.Update(.Press))
     assert b.update.stage != .Restarting && b.update.problem.contains("the download failed")
-    assert b.outbox.jobs.len() == 2 && b.outbox.jobs[1] is .Desktop(.Page { address: "https://github.com/denizguzel/shinku/releases/tag/v9.8.7" })
+    assert b.outbox.jobs.len() == 2 && b.outbox.jobs[1] is .Desktop(.Page { address: "https://github.com/handcut-sh/shinku/releases/tag/v9.8.7" })
 }

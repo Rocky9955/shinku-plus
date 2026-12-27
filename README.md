@@ -6,19 +6,21 @@
 
 **Your disk is full. Shinku shows you what can go.**
 
-A fast, native disk explorer that marks in red what your tools and apps can build or download again.
+A fast, native disk usage analyzer and cleaner for Windows, macOS, Linux and WSL. Marks in red what your tools and apps can build or download again.
 
-[![Latest release](https://img.shields.io/github/v/release/denizguzel/shinku?color=b81128&label=release)](https://github.com/denizguzel/shinku/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/denizguzel/shinku/ci.yml?branch=master&label=tests)](https://github.com/denizguzel/shinku/actions/workflows/ci.yml)
-[![MIT license](https://img.shields.io/github/license/denizguzel/shinku?color=6b5a58)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/handcut-sh/shinku?color=b81128&label=release)](https://github.com/handcut-sh/shinku/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/handcut-sh/shinku/total?color=6b5a58&label=downloads)](https://github.com/handcut-sh/shinku/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/handcut-sh/shinku/ci.yml?branch=master&label=tests)](https://github.com/handcut-sh/shinku/actions/workflows/ci.yml)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6b5a58)](#install)
+[![MIT license](https://img.shields.io/github/license/handcut-sh/shinku?color=6b5a58)](LICENSE)
 
-[**Download for Windows, macOS and Linux**](https://github.com/denizguzel/shinku/releases/latest) · [What it finds](#what-it-finds) · [Is it safe?](#is-it-safe) · [Install](#install)
+[**Download for Windows, macOS and Linux**](https://github.com/handcut-sh/shinku/releases/latest) · [What it finds](#what-it-finds) · [Is it safe?](#is-it-safe) · [Install](#install)
 
 ![Shinku showing the user folder of a made-up person: 83.7 of 121.7 GB is red](docs/shinku.png)
 
 </div>
 
-Other disk tools tell you what is **large**. Shinku also tells you what is **replaceable**: the `target` folder of a project you left in spring, three browsers' caches, AI models you tried once, the shader cache of a game you finished. Almost everything red comes back by itself when you need it, and the rest is leftovers: old logs, installers and temporary files.
+Other disk usage analyzers tell you what is **large**. Shinku's treemap also tells you what is **replaceable**: the `target` folder of a project you left in spring, three browsers' caches, AI models you tried once, the shader cache of a game you finished. Almost everything red comes back by itself when you need it, and the rest is leftovers: old logs, installers and temporary files.
 
 *Shinku* (真紅) is Japanese for deep crimson. It sounds almost like *shinkū* (真空), vacuum.
 
@@ -56,7 +58,7 @@ Other disk tools tell you what is **large**. Shinku also tells you what is **rep
 
 Select a category such as **Browsers** or **App caches** to see it grouped by app, and pick an app to show only its folders. You can also search by path, category or app, and filter by size and by how long nobody changed a folder.
 
-**An app is missing?** Add one line to the table in [`known.blood`](src/rules/known.blood), or [open an issue](https://github.com/denizguzel/shinku/issues) with the path of its cache.
+**An app is missing?** Add one line to the table in [`known.blood`](src/rules/known.blood), or [suggest it in an issue](https://github.com/handcut-sh/shinku/issues/new?template=new-app.yml) with the path of its cache.
 
 ## How to use it
 
@@ -91,7 +93,7 @@ A `.vhdx` file does not shrink when you delete files in it. **Rest of ext4.vhdx*
 
 ## Install
 
-Get the package for your system from the [latest release](https://github.com/denizguzel/shinku/releases/latest):
+Get the package for your system from the [latest release](https://github.com/handcut-sh/shinku/releases/latest):
 
 | System | Install | Run without installing |
 |---|---|---|
@@ -127,7 +129,7 @@ On Windows, use `Shinku.exe` with paths like `"D:\Projects"`. You can also drop 
 
 ## Contribute
 
-New apps for the table, bug reports and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test Shinku.
+New apps for the table, bug reports and ideas are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) to build and test Shinku, or join [Discussions](https://github.com/handcut-sh/shinku/discussions) for questions and feedback.
 
 If Shinku found you some space, a star helps others find it.
 

@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a crash, wrong size, scan issue, or UI bug
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple silicon)
+        - Linux (.deb)
+        - Linux (AppImage)
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Shinku version
+      description: Shown in the app or via `shinku --version`.
+      placeholder: e.g. 0.3.1
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Shinku on ...
+        2. Click ...
+        3. See ...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or CLI output (optional)
+      description: If relevant, attach a screenshot or output from `shinku <path> --time`.
