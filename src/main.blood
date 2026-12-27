@@ -79,6 +79,7 @@ priv fn start(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.FsS
     // The report names the folder as it was asked for, and reads it where it really is.
     if mode == "--json" { return json_scan(root, app.disk.root, app.context.volume, seconds_now()) }
     if mode == "--update" { return update_now(args.view_of()[2..args.len()]) }
+    app.context.picture = mode == "--picture"
     open_window(move app, root, home, own)
 }
 

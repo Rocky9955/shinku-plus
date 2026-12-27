@@ -13,6 +13,8 @@ pub struct Context {
     volume: Space = Space {}
     /// A local build.
     dev: bool = false
+    /// Every scan says that it took 0.2 s, so that two pictures of the same files are equal.
+    picture: bool = false
 }
 
 /// What the app is busy with. Only one thing at a time.

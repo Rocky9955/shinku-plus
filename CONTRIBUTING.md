@@ -78,7 +78,7 @@ The app is in `src/`, starting with `main.blood`:
 | `src/system` | Work for the app outside the window: paths, volumes, removing folders and the file manager |
 | `src/git` | Git worktree checks |
 | `src/update` | The version, and updates from the GitHub releases |
-| `src/report` | Output without a window: `--time`, `--json`, `--rest` and `--render` |
+| `src/report` | Output without a window: `--time`, `--json`, `--rest` and `--render`. `--picture` does open the window, with a fixed scan time for `tools/pictures/shots.ps1` |
 | `tests` | The tests that `blood test` runs, by topic |
 | `tools/build` | The Windows build, the WSL scanner and the compiler for Linux builds |
 | `tools/test` | Tests for built apps and packages |

@@ -15,7 +15,8 @@ function Wait-Still($w) {
 
 # Clicks the places one after another, and then takes the picture.
 function Save-Picture([string]$Name, [int[][]]$Clicks) {
-    $w = Open-TestWindow $Exe "`"$Demo`""
+    # Without --picture each of them says how long its own scan took.
+    $w = Open-TestWindow $Exe "`"$Demo`" --picture"
     try {
         if ($w.Scale -ne 1.25) { throw "The display is at $($w.Scale * 100)%, not at 125%" }
         $w.ResizeClient(1800, 1125)
