@@ -1,0 +1,16 @@
+{
+  "mode": "product",
+  "slug": "shinku",
+  "kicker": "HANDCUT  /  DISK ANALYZER",
+  "name": "Shinku",
+  "subtitle": "真紅",
+  "headlineTop": "Your disk is full.",
+  "headlineAccent": "See what can go.",
+  "description": "Fast, native disk usage analyzer that marks replaceable builds, caches, and AI models in red.",
+  "accent": "#d91c36",
+  "accentSoft": "#ff6456",
+  "platforms": ["Windows", "WSL", "macOS", "Linux", "No Electron"],
+  "footer": "handcut-sh.github.io/shinku",
+  "icon": "../assets/shinku.png",
+  "screenshot": "../docs/shinku.png"
+}
