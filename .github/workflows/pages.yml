@@ -1,0 +1,50 @@
+name: Website
+
+on:
+  push:
+    branches: [master]
+    paths: [site/**, assets/shinku.png, docs/shinku.png, docs/browsers.png, docs/social-preview.png, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Assemble site
+        run: |
+          mkdir -p _site/assets
+          cp site/index.html site/style.css _site/
+          cp assets/shinku.png _site/assets/shinku.png
+          cp docs/shinku.png _site/assets/shinku-shot.png
+          cp docs/browsers.png _site/assets/browsers.png
+          if [ -f docs/social-preview.png ]; then
+            cp docs/social-preview.png _site/assets/social-preview.png
+          else
+            cp docs/shinku.png _site/assets/social-preview.png
+          fi
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

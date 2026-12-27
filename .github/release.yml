@@ -1,0 +1,32 @@
+changelog:
+  exclude:
+    labels:
+      - duplicate
+      - invalid
+      - wontfix
+      - documentation
+  categories:
+    - title: New App & Cache Rules
+      labels:
+        - app-rule
+    - title: Safety & Guards
+      labels:
+        - safety
+    - title: Features & Enhancements
+      labels:
+        - enhancement
+        - ui
+        - wsl
+        - worktrees
+    - title: Performance
+      labels:
+        - performance
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Packaging & Distribution
+      labels:
+        - packaging
+    - title: Other Changes
+      labels:
+        - "*"

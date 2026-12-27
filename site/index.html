@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shinku 真紅 — Fast, Native Disk Usage Analyzer &amp; Cleaner</title>
+  <meta name="description" content="Your disk is full. Shinku shows you what can go. A fast, native disk usage analyzer and cleaner for Windows, macOS, Linux and WSL that marks replaceable caches, builds, node_modules and AI models in red.">
+  <meta name="theme-color" content="#b81128">
+  <link rel="canonical" href="https://handcut-sh.github.io/shinku/">
+  <link rel="icon" type="image/png" href="assets/shinku.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Handcut">
+  <meta property="og:title" content="Shinku 真紅 — Your disk is full. Shinku shows you what can go.">
+  <meta property="og:description" content="Fast, native disk usage analyzer &amp; cleaner for Windows, macOS, Linux and WSL. Highlights reclaimable caches, builds, node_modules and AI models in red.">
+  <meta property="og:url" content="https://handcut-sh.github.io/shinku/">
+  <meta property="og:image" content="https://handcut-sh.github.io/shinku/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Shinku 真紅 — Fast, Native Disk Usage Analyzer &amp; Cleaner">
+  <meta name="twitter:description" content="Marks in red what your tools and apps can build or download again. Windows, macOS, Linux and WSL. No Electron.">
+  <meta name="twitter:image" content="https://handcut-sh.github.io/shinku/assets/social-preview.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Shinku",
+    "alternateName": "Shinku 真紅",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows 10, Windows 11, macOS 15+, Linux",
+    "softwareVersion": "0.3.1",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://handcut-sh.github.io/shinku/",
+    "downloadUrl": "https://github.com/handcut-sh/shinku/releases/latest",
+    "codeRepository": "https://github.com/handcut-sh/shinku",
+    "description": "Fast, native disk usage analyzer and cleaner for Windows, macOS, Linux and WSL that marks replaceable caches, builds, node_modules and AI models in red.",
+    "author": {
+      "@type": "Organization",
+      "name": "Handcut",
+      "url": "https://github.com/handcut-sh"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#">
+        <img src="assets/shinku.png" width="28" height="28" alt="">
+        <span>Shinku <span class="jp">真紅</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#why">Why Shinku</a>
+        <a href="#finds">What it finds</a>
+        <a href="#safety">Safety</a>
+        <a href="#install">Install</a>
+        <a class="gh-link" href="https://github.com/handcut-sh/shinku">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="badge-row">
+          <span class="pill" id="release-pill">v0.3.1</span>
+          <span class="pill muted">Windows · macOS · Linux · WSL</span>
+          <span class="pill muted">MIT · No Electron</span>
+        </div>
+        <h1>Your disk is full.<br><span class="crimson">Shinku shows you what can go.</span></h1>
+        <p class="lead">
+          A fast, native disk usage analyzer and cleaner. Other tools tell you what is <strong>large</strong>; Shinku's treemap also tells you what is <strong>replaceable</strong>—marking in red the builds, caches, <code>node_modules</code>, and AI models your apps can recreate.
+        </p>
+
+        <div class="cta-row">
+          <a id="primary-dl" class="btn btn-primary" href="https://github.com/handcut-sh/shinku/releases/latest">
+            Download for your OS
+          </a>
+          <a class="btn btn-secondary" href="#install">All packages &amp; CLI</a>
+          <a class="btn btn-ghost" href="https://github.com/handcut-sh/shinku">View on GitHub →</a>
+        </div>
+        <p class="sub-cta" id="dl-note">Free &amp; open source · No account · No telemetry</p>
+
+        <figure class="shot">
+          <img src="assets/shinku-shot.png" width="1800" height="1163" alt="Shinku treemap showing 83.7 GB of replaceable caches, Rust builds, Ollama models and browser caches highlighted in red">
+          <figcaption>83.7 of 121.7 GB marked in red—grouped by category, app, size, and age.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="why" class="section">
+      <div class="wrap">
+        <h2>Why Shinku</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>Knows 300+ folders</h3>
+            <p>26 categories covering Rust <code>target</code>, <code>node_modules</code>, Python venvs, Chrome, Steam, Spotify, Unreal Engine, Ollama, Hugging Face, and NVIDIA drivers.</p>
+          </article>
+          <article class="card">
+            <h3>Scans in seconds</h3>
+            <p>The treemap draws live as Shinku scans. On a drive with 2 million files, a full scan finishes in 4 to 6 seconds.</p>
+          </article>
+          <article class="card">
+            <h3>Looks inside WSL</h3>
+            <p>Windows only sees one giant <code>ext4.vhdx</code>. Shinku runs a tiny zero-footprint scanner inside your distro and maps the Linux builds and caches inside it.</p>
+          </article>
+          <article class="card">
+            <h3>Explains what comes back</h3>
+            <p>Every red folder tells you what recreates it—<code>npm install</code>, the next build, or an automatic re-download—before you touch anything.</p>
+          </article>
+          <article class="card">
+            <h3>Built for safety</h3>
+            <p>Read-only by default. Profiles, saves, messages, and logins are never red. System and personal folders are blocked at two separate guard layers.</p>
+          </article>
+          <article class="card">
+            <h3>Truly native</h3>
+            <p>One small binary (~2–4 MB) with zero Electron, written in <a href="https://github.com/anomalyco/blood">Blood</a> and rendered directly with Direct3D 12, Metal, or Vulkan.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="finds" class="section alt">
+      <div class="wrap">
+        <div class="split">
+          <div>
+            <h2>What Shinku marks in red</h2>
+            <p class="section-intro">Filter by category, app, path, size, or how long a folder has been untouched. Even linked <strong>Git worktrees</strong> show their local changes and PR status so you can spot finished branches.</p>
+            <div class="tags">
+              <span>Rust / .NET / Gradle / CMake builds</span>
+              <span>node_modules &amp; Python venvs</span>
+              <span>npm / pnpm / Bun / uv / Cargo caches</span>
+              <span>Ollama, Hugging Face &amp; LM Studio</span>
+              <span>Chrome, Firefox, Edge, Arc, Zen</span>
+              <span>VS Code, JetBrains, Xcode, Android Studio</span>
+              <span>Steam, Epic, Unreal, Unity, Godot</span>
+              <span>DirectX / NVIDIA / AMD / Mesa shaders</span>
+              <span>Discord, Slack, Adobe, Electron caches</span>
+              <span>Installers, logs &amp; old temp files</span>
+              <span>Git worktrees + PR state</span>
+            </div>
+          </div>
+          <figure class="shot small">
+            <img src="assets/browsers.png" width="1800" height="1163" alt="Shinku Browsers category grouped by Chrome, Firefox and Edge">
+            <figcaption>Pick a category to group folders by app.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="safety" class="section">
+      <div class="wrap">
+        <h2>Careful by design</h2>
+        <div class="safety-grid">
+          <div class="safety-item">
+            <strong>Read-only until you opt in</strong>
+            <p>Delete mode starts off every time and turns the window border crimson while active.</p>
+          </div>
+          <div class="safety-item">
+            <strong>Recycle Bin &amp; Trash first</strong>
+            <p>Folders go to your OS Trash so you can restore them. Permanent deletion requires a separate mode and confirmation.</p>
+          </div>
+          <div class="safety-item">
+            <strong>Never follows symlinks</strong>
+            <p>If a folder moved, changed since the scan, or is reached through a link, Shinku stops instead of guessing.</p>
+          </div>
+          <div class="safety-item">
+            <strong>Zero telemetry</strong>
+            <p>No account, no analytics. Shinku only checks GitHub Releases for updates (verified via <code>SHA256SUMS</code>).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section alt">
+      <div class="wrap">
+        <h2>Install Shinku</h2>
+        <p class="section-intro">Download directly from <a href="https://github.com/handcut-sh/shinku/releases/latest">GitHub Releases</a> or install via a package manager.</p>
+
+        <div class="install-grid">
+          <div class="install-card">
+            <h3>Windows <span class="arch">x64</span></h3>
+            <div class="dl-links">
+              <a class="dl-btn" data-asset="windows-setup" href="https://github.com/handcut-sh/shinku/releases/latest">Installer (.exe)</a>
+              <a class="dl-btn secondary" data-asset="windows-portable" href="https://github.com/handcut-sh/shinku/releases/latest">Portable (.zip)</a>
+            </div>
+            <p class="via">Or via Scoop:</p>
+            <div class="code-box">
+              <code>scoop bucket add handcut https://github.com/handcut-sh/scoop-bucket &amp;&amp; scoop install handcut/shinku</code>
+              <button class="copy-btn" type="button" data-copy="scoop bucket add handcut https://github.com/handcut-sh/scoop-bucket && scoop install handcut/shinku">Copy</button>
+            </div>
+          </div>
+
+          <div class="install-card">
+            <h3>macOS <span class="arch">Apple silicon · 15+</span></h3>
+            <div class="dl-links">
+              <a class="dl-btn" data-asset="macos-dmg" href="https://github.com/handcut-sh/shinku/releases/latest">Disk Image (.dmg)</a>
+            </div>
+            <p class="via">Or via Homebrew:</p>
+            <div class="code-box">
+              <code>brew install --cask handcut-sh/tap/shinku</code>
+              <button class="copy-btn" type="button" data-copy="brew install --cask handcut-sh/tap/shinku">Copy</button>
+            </div>
+          </div>
+
+          <div class="install-card">
+            <h3>Linux <span class="arch">x86-64 · Vulkan</span></h3>
+            <div class="dl-links">
+              <a class="dl-btn" data-asset="linux-deb" href="https://github.com/handcut-sh/shinku/releases/latest">Debian / Ubuntu (.deb)</a>
+              <a class="dl-btn secondary" data-asset="linux-appimage" href="https://github.com/handcut-sh/shinku/releases/latest">AppImage</a>
+            </div>
+            <p class="via">Command line support included:</p>
+            <div class="code-box">
+              <code>shinku ~/projects --time</code>
+              <button class="copy-btn" type="button" data-copy="shinku ~/projects --time">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>Shinku 真紅</strong> · Made by <a href="https://github.com/handcut-sh">Handcut</a> · MIT License
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/handcut-sh/shinku">GitHub</a>
+        <a href="https://github.com/handcut-sh/shinku/releases">Releases</a>
+        <a href="https://github.com/handcut-sh/shinku/discussions">Discussions</a>
+        <a href="https://handcut-sh.github.io/tenon/">Tenon (Git client)</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const repo = "handcut-sh/shinku";
+      const fallbackVersion = "0.3.1";
+
+      function detectOS() {
+        const ua = navigator.userAgent || "";
+        const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+        if (/Win/i.test(plat) || /Windows/i.test(ua)) return "windows";
+        if (/Mac/i.test(plat) || /Macintosh/i.test(ua)) return "macos";
+        if (/Linux/i.test(plat) || /Linux/i.test(ua)) return "linux";
+        return "other";
+      }
+
+      function applyVersion(ver) {
+        const base = `https://github.com/${repo}/releases/download/v${ver}`;
+        const assets = {
+          "windows-setup": `${base}/Shinku-${ver}-windows-x64-setup.exe`,
+          "windows-portable": `${base}/Shinku-${ver}-windows-x64-portable.zip`,
+          "macos-dmg": `${base}/Shinku-${ver}-macos-arm64.dmg`,
+          "linux-deb": `${base}/shinku_${ver}_amd64.deb`,
+          "linux-appimage": `${base}/Shinku-${ver}-linux-x86_64.AppImage`,
+        };
+
+        document.getElementById("release-pill").textContent = `v${ver}`;
+        document.querySelectorAll("[data-asset]").forEach((el) => {
+          const url = assets[el.dataset.asset];
+          if (url) el.href = url;
+        });
+
+        const os = detectOS();
+        const primary = document.getElementById("primary-dl");
+        const note = document.getElementById("dl-note");
+        if (os === "windows") {
+          primary.textContent = `Download for Windows (v${ver})`;
+          primary.href = assets["windows-setup"];
+          note.textContent = "Windows 10/11 x64 · No admin required · Portable ZIP & Scoop also available";
+        } else if (os === "macos") {
+          primary.textContent = `Download for macOS (v${ver})`;
+          primary.href = assets["macos-dmg"];
+          note.textContent = "macOS 15+ Apple silicon · Also available via Homebrew";
+        } else if (os === "linux") {
+          primary.textContent = `Download for Linux (v${ver})`;
+          primary.href = assets["linux-appimage"];
+          note.textContent = "Linux x86-64 AppImage · .deb package also available below";
+        }
+      }
+
+      applyVersion(fallbackVersion);
+
+      fetch(`https://api.github.com/repos/${repo}/releases/latest`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data && data.tag_name) applyVersion(data.tag_name.replace(/^v/, ""));
+        })
+        .catch(() => {});
+
+      document.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          navigator.clipboard.writeText(btn.dataset.copy).then(() => {
+            const orig = btn.textContent;
+            btn.textContent = "Copied";
+            setTimeout(() => (btn.textContent = orig), 1400);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

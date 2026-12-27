@@ -14,7 +14,7 @@ A fast, native disk usage analyzer and cleaner for Windows, macOS, Linux and WSL
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6b5a58)](#install)
 [![MIT license](https://img.shields.io/github/license/handcut-sh/shinku?color=6b5a58)](LICENSE)
 
-[**Download for Windows, macOS and Linux**](https://github.com/handcut-sh/shinku/releases/latest) · [What it finds](#what-it-finds) · [Is it safe?](#is-it-safe) · [Install](#install)
+[**Website**](https://handcut-sh.github.io/shinku/) · [**Download for Windows, macOS and Linux**](https://github.com/handcut-sh/shinku/releases/latest) · [What it finds](#what-it-finds) · [Is it safe?](#is-it-safe) · [Install](#install)
 
 ![Shinku showing the user folder of a made-up person: 83.7 of 121.7 GB is red](docs/shinku.png)
 
@@ -103,6 +103,17 @@ Get the package for your system from the [latest release](https://github.com/han
 
 `SHA256SUMS` in the same release has the hash of every file.
 
+Or install via a package manager:
+
+```sh
+# macOS (Homebrew)
+brew install --cask handcut-sh/tap/shinku
+
+# Windows (Scoop)
+scoop bucket add handcut https://github.com/handcut-sh/scoop-bucket
+scoop install handcut/shinku
+```
+
 - **Windows:** the installer needs no administrator. The files are not signed, so SmartScreen can ask before the first start.
 - **macOS:** drag Shinku to Applications. It is not notarized, so macOS blocks the first start: open **System Settings > Privacy & Security** and select **Open Anyway**.
 - **Linux:** you need Wayland or X11, a Vulkan driver, and Ubuntu 24.04, Debian 13 or something as new. Install the package with `sudo apt install ./shinku_*_amd64.deb`, or make the AppImage executable and run it.
@@ -132,6 +143,10 @@ On Windows, use `Shinku.exe` with paths like `"D:\Projects"`. You can also drop 
 New apps for the table, bug reports and ideas are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) to build and test Shinku, or join [Discussions](https://github.com/handcut-sh/shinku/discussions) for questions and feedback.
 
 If Shinku found you some space, a star helps others find it.
+
+## More from Handcut
+
+- [**Tenon**](https://github.com/handcut-sh/tenon) — Fast, GPU-accelerated Git client for Windows, WSL, macOS and Linux.
 
 ## License
 
