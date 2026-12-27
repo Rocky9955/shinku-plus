@@ -1,0 +1,113 @@
+---
+import "../styles/global.css";
+import versionFile from "../../../src/update/version.blood?raw";
+import Footer from "@handcut/site-kit/components/Footer.astro";
+import Header, { type NavLink } from "@handcut/site-kit/components/Header.astro";
+import { asset, page, repo } from "../lib/site";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+const {
+  title = "Shinku 真紅: your disk is full, see what can go",
+  description = "A fast, native disk usage analyzer and cleaner for Windows, macOS, Linux and WSL that marks replaceable builds, caches, node_modules and AI models in red.",
+} = Astro.props;
+
+const canonical = new URL(Astro.url.pathname, Astro.site).toString();
+const ogImage = new URL(asset("images/social-preview.png"), Astro.site).toString();
+const version = /pub const VERSION: str = "([^"]+)"/.exec(versionFile)?.[1];
+
+const navLinks: NavLink[] = [
+  ["What it finds", page("#finds")],
+  ["Platforms", page("#platforms")],
+  ["Safety", page("#safety")],
+  ["Workflow", page("#workflow")],
+  ["FAQ", page("#faq")],
+];
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Shinku",
+  alternateName: "Shinku 真紅",
+  description,
+  url: new URL(asset(""), Astro.site).toString(),
+  downloadUrl: `${repo}/releases/latest`,
+  ...(version ? { softwareVersion: version } : {}),
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Windows, WSL, macOS, Linux",
+  license: "https://opensource.org/licenses/MIT",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  screenshot: ogImage,
+  softwareHelp: `${repo}/discussions`,
+  author: { "@type": "Organization", name: "Handcut", url: "https://github.com/handcut-sh" },
+  sameAs: [repo],
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:site_name" content="Shinku" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="Shinku: fast, native disk usage analyzer that marks replaceable builds, caches and AI models in red" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <link rel="icon" type="image/png" href={asset("shinku.png")} />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+  </head>
+  <body>
+    <div class="page">
+      <Header
+        brandName="Shinku"
+        brandSubtitle="真紅"
+        brandHref={page("")}
+        iconSrc={asset("shinku.png")}
+        links={navLinks}
+        githubHref={repo}
+        downloadHref={`${repo}/releases/latest`}
+      />
+      <main id="top">
+        <slot />
+      </main>
+      <Footer
+        productId="shinku"
+        brandName="Shinku"
+        iconSrc={asset("shinku.png")}
+        repoHref={repo}
+        changelogHref={`${repo}/releases`}
+        licenseLabel="MIT"
+        licenseHref={`${repo}/blob/master/LICENSE`}
+      />
+    </div>
+    <script>
+      import { initDither } from "@handcut/site-kit/scripts/dither";
+      import { initDownload } from "@handcut/site-kit/scripts/download";
+
+      initDither();
+      initDownload({
+        repoSlug: "handcut-sh/shinku",
+        files: {
+          macos: /-macos-arm64\.dmg$/,
+          windows: /-windows-x64-setup\.exe$/,
+          linux: /-linux-x86_64\.AppImage$/,
+        },
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,57 @@
+---
+import Icon from "@handcut/site-kit/components/Icon.astro";
+import Section from "@handcut/site-kit/components/Section.astro";
+
+const rules = [
+  {
+    icon: "eye",
+    title: "Read-only by default",
+    text: "Delete mode is off every time Shinku starts. Turning it on turns the entire window crimson so you always know.",
+  },
+  {
+    icon: "trash",
+    title: "Recycle Bin and Trash first",
+    text: "Removed folders go to your OS Trash where you can restore them. Deleting for good is a separate mode with its own confirmation.",
+  },
+  {
+    icon: "shield-check",
+    title: "Two-layer path guards",
+    text: "Drives, Windows, Program Files, /usr, /etc, your home folder, .ssh, .git and Shinku itself are refused both in UI and right before removal.",
+  },
+  {
+    icon: "link-break",
+    title: "Never follows symlinks",
+    text: "If a folder moved, changed since the scan, is reached via a link, or contains online-only cloud files, Shinku stops instead of guessing.",
+  },
+  {
+    icon: "question",
+    title: "Says when it isn't sure",
+    text: "Unknown folders inside .cache get their own Unknown caches category so you can inspect them first. Profiles, saves and logins stay out of red.",
+  },
+  {
+    icon: "lock",
+    title: "Verified updates, zero telemetry",
+    text: "No account and no analytics. Shinku only checks GitHub Releases for newer versions and verifies downloads against SHA256SUMS.",
+  },
+];
+---
+
+<Section
+  id="safety"
+  index="03"
+  kicker="Safety"
+  title="Careful before it touches a single byte"
+  lead="A disk cleaner only earns trust by refusing to do anything clever behind your back."
+>
+  <div class="grid border-l border-t border-border sm:grid-cols-2 lg:grid-cols-3">
+    {
+      rules.map((rule) => (
+        <div class="border-b border-r border-border p-6 lg:p-8">
+          <Icon name={rule.icon} class="text-2xl text-link" />
+          <h3 class="mt-5 text-lg font-medium">{rule.title}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{rule.text}</p>
+        </div>
+      ))
+    }
+  </div>
+</Section>

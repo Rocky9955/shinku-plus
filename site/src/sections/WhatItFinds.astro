@@ -1,0 +1,63 @@
+---
+import Icon from "@handcut/site-kit/components/Icon.astro";
+import Section from "@handcut/site-kit/components/Section.astro";
+import { asset, repo } from "../lib/site";
+
+const categories = [
+  { icon: "hammer", name: "Builds", text: "Rust target folders under any name, .next, .turbo, .NET, Gradle, Maven, CMake, Flutter, Swift, Elixir, Zig." },
+  { icon: "package", name: "Dependencies", text: "node_modules, Python venvs, and downloads of npm, pnpm, Bun, uv, pip, Cargo, NuGet, Homebrew and apt." },
+  { icon: "brain", name: "AI models", text: "Hugging Face, Ollama, LM Studio and llama.cpp weights you tried once and forgot." },
+  { icon: "globe", name: "Browsers", text: "Chrome, Edge, Firefox, Brave, Opera, Vivaldi, Safari, Arc and Zen caches—never profiles or logins." },
+  { icon: "game-controller", name: "Games & shaders", text: "Steam, Epic, Unreal Engine, Unity, Godot derived data, plus DirectX, NVIDIA, AMD, Intel and Mesa shaders." },
+  { icon: "code", name: "IDEs & app caches", text: "VS Code and forks, JetBrains, Visual Studio, Android Studio, Discord, Slack, Adobe, Spotify and Electron apps." },
+  { icon: "git-branch", name: "Git worktrees", text: "Linked worktrees with their local changes and GitHub pull request state, so you spot finished branches." },
+  { icon: "archive", name: "Leftovers & temp", text: "Stale installers, NVIDIA drivers, Windows.old, crash dumps, system logs and untouched temp folders." },
+];
+---
+
+<Section
+  id="finds"
+  index="01"
+  kicker="What it finds"
+  title="300+ known folders, grouped by app"
+  lead="Every red tile tells you what it is, when it last changed, and what brings it back: npm install, the next build, or an automatic re-download."
+>
+  <div class="grid border-l border-t border-border sm:grid-cols-2 lg:grid-cols-4">
+    {
+      categories.map((cat) => (
+        <div class="border-b border-r border-border p-6 lg:p-7">
+          <Icon name={cat.icon} class="text-2xl text-link" />
+          <h3 class="mt-5 text-lg font-medium">{cat.name}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{cat.text}</p>
+        </div>
+      ))
+    }
+  </div>
+
+  <div class="mt-14 grid items-center gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+    <div>
+      <span class="label text-link">App breakdown</span>
+      <h3 class="mt-3 text-3xl font-semibold tracking-tight">Filter by category, app, size, or age</h3>
+      <p class="mt-4 leading-relaxed text-muted-foreground">
+        Select a category like <strong class="text-foreground">Browsers</strong> or{" "}
+        <strong class="text-foreground">App caches</strong> to see it grouped by app. Toggle{" "}
+        <strong class="text-foreground">Matches only</strong> to redraw the treemap with just those folders.
+      </p>
+      <p class="mt-4 text-sm text-muted-foreground">
+        Missing an app? Add one line to{" "}
+        <a class="text-link hover:underline" href={`${repo}/blob/master/src/rules/known.blood`}>known.blood</a>{" "}
+        or{" "}
+        <a class="text-link hover:underline" href={`${repo}/issues/new?template=new-app.yml`}>suggest its cache path</a>.
+      </p>
+    </div>
+    <div class="shot">
+      <img
+        src={asset("images/browsers.png")}
+        width="1800"
+        height="1163"
+        loading="lazy"
+        alt="Shinku showing the Browsers category grouped by Chrome, Firefox and Edge"
+      />
+    </div>
+  </div>
+</Section>

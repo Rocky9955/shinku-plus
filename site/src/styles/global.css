@@ -1,0 +1,19 @@
+@import "@handcut/site-kit/styles/base.css";
+@source "../../node_modules/@handcut/site-kit/src";
+
+/* Shinku's deep crimson on paper white (or near-black). */
+:root {
+  --primary: #b81128;
+  --primary-foreground: #ffffff;
+  --link: #b81128;
+  --dither: #d97a86;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #d91c36;
+    --primary-foreground: #ffffff;
+    --link: #ff6456;
+    --dither: #9e1a2d;
+  }
+}

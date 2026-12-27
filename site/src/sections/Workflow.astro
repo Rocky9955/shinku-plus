@@ -1,0 +1,45 @@
+---
+import Icon from "@handcut/site-kit/components/Icon.astro";
+import Section from "@handcut/site-kit/components/Section.astro";
+---
+
+<Section
+  id="workflow"
+  index="04"
+  kicker="Workflow"
+  title="GUI when you want a map, CLI when you want JSON"
+  lead="Drop any folder on Shinku, inspect linked Git worktrees, or script cleanup audits from the terminal."
+>
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="border border-border bg-surface p-6 lg:p-8">
+      <div class="label flex items-center gap-2 text-link"><Icon name="terminal" class="text-base" /> Command line</div>
+      <pre class="mt-4 overflow-x-auto font-mono text-sm leading-7 text-foreground"><code>{`shinku                    # your user folder on Windows, whole disk elsewhere
+shinku ~/projects         # scan one folder
+shinku / --time           # print a summary without opening a window
+shinku / --json           # print every cleanup item as JSON
+shinku --version          # print the version`}</code></pre>
+    </div>
+    <div class="grid border-l border-t border-border sm:grid-cols-2">
+      <div class="border-b border-r border-border p-6">
+        <Icon name="git-pull-request" class="text-2xl text-link" />
+        <h3 class="mt-4 text-base font-medium">Worktrees &amp; PR state</h3>
+        <p class="mt-2 text-sm text-muted-foreground">Lists linked Git worktrees with uncommitted changes and pull request status.</p>
+      </div>
+      <div class="border-b border-r border-border p-6">
+        <Icon name="hard-drive" class="text-2xl text-link" />
+        <h3 class="mt-4 text-base font-medium">Real disk space</h3>
+        <p class="mt-2 text-sm text-muted-foreground">Hard-linked files count once; sparse and compressed files count what they occupy.</p>
+      </div>
+      <div class="border-b border-r border-border p-6">
+        <Icon name="folder-open" class="text-2xl text-link" />
+        <h3 class="mt-4 text-base font-medium">Keyboard &amp; drag-drop</h3>
+        <p class="mt-2 text-sm text-muted-foreground">Drop a folder on Shinku.exe, open with Ctrl+O, or copy paths with Ctrl+Shift+C.</p>
+      </div>
+      <div class="border-b border-r border-border p-6">
+        <Icon name="arrows-clockwise" class="text-2xl text-link" />
+        <h3 class="mt-4 text-base font-medium">Self-updating</h3>
+        <p class="mt-2 text-sm text-muted-foreground">Downloads nothing until you click Update, then verifies against SHA256SUMS.</p>
+      </div>
+    </div>
+  </div>
+</Section>
