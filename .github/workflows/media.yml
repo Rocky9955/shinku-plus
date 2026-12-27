@@ -1,0 +1,28 @@
+name: Media
+
+# Automatically regenerates icons and the 1280x640 social preview card whenever their
+# sources change on master (or when triggered manually). Desktop screenshots are still
+# captured locally via `cd site && bun run media`.
+on:
+  push:
+    branches: [master]
+    paths:
+      - tools/pictures/icon.py
+      - docs/shinku.png
+      - docs/browsers.png
+      - site/social.json
+      - .github/workflows/media.yml
+  workflow_dispatch:
+
+concurrency:
+  group: media-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    uses: handcut-sh/.github/.github/workflows/refresh-media.yml@main
+    with:
+      refresh_cmd: tools/pictures/refresh-media.sh --skip-shots
+      commit_paths: assets docs/social-preview.png
+      branch: master
+      pages_workflow: pages.yml

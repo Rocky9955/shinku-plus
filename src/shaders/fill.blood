@@ -37,8 +37,8 @@ static inline float4 shinku_brand(float2 local, float2 size, float share, float 
     float ux = 32.0f + (p.x - 0.5f) * scale;
     float uy = 5.0f + p.y * scale;
     float soft = (aa / unit) * scale;
-    float half = shinku_drop_half(clamp(uy, 5.0f, 56.0f));
-    float d_drop = max(abs(ux - 32.0f) - half, max(5.0f - uy, uy - 56.0f));
+    float half_w = shinku_drop_half(clamp(uy, 5.0f, 56.0f));
+    float d_drop = max(abs(ux - 32.0f) - half_w, max(5.0f - uy, uy - 56.0f));
     float s = 0.8660254f * ux + 0.5f * uy;
     float left_cover = shinku_in(max(d_drop, s - 45.214f), soft);
     float right_cover = shinku_in(max(d_drop, 49.214f - s), soft);
