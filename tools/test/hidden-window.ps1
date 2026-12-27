@@ -134,6 +134,10 @@ public sealed class TestWindow : IDisposable {
     public void Restore() { There(delegate { return ShowWindow(window, 9); }); }
     public void Resize(int w, int h) { There(delegate { return SetWindowPos(window, IntPtr.Zero, 0, 0, w, h, 0x16); }); }
     // The answer to WM_NCHITTEST. Throws when the window does not respond.
+    // Also to a size that is larger than the display, which Windows does not allow the user.
+    public void ResizeClient(int w, int h) { There(delegate {
+        Rect f, c; GetWindowRect(window, out f); GetClientRect(window, out c);
+        return SetWindowPos(window, IntPtr.Zero, 0, 0, w + f.W - c.W, h + f.H - c.H, 0x416); }); }
     public int Hit(int x, int y) {
         return There(delegate {
             IntPtr result;

@@ -6,6 +6,8 @@
 #   3. Regenerates docs/social-preview.png via @handcut/site-kit's handcut-social.
 #   4. Copies assets into site/public/ and builds the Astro website.
 #
+# After a push that changes the window, .github/workflows/media.yml does the same by itself.
+#
 # Usage: tools/pictures/refresh-media.sh [--skip-shots] [--no-build]
 set -eu
 
@@ -41,11 +43,10 @@ if [ "$skip_shots" -eq 0 ]; then
     trap 'rm -rf "$base"' EXIT
 
     python3 tools/pictures/demo.py "$demo"
-    win_demo=$(wslpath -w "$demo")
-
-    SHOT_WAIT=5 tools/pictures/shot.sh docs/shinku.png "$win_demo"
-    # Click "Browsers" in Categories and "Matches only" at the top of the map (client px at 1.25x DPI).
-    SHOT_WAIT=5 tools/pictures/shot.sh docs/browsers.png "$win_demo" 1540,602 1316,90
+    # Windows can start an old copy of an exe that changed on the WSL disk, so it gets a new file.
+    cp dist/Shinku.exe "$base/Shinku.exe"
+    (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$root/tools/pictures/shots.ps1")" \
+        -Exe "$(wslpath -w "$base/Shinku.exe")" -Demo "$(wslpath -w "$demo")" -Out "$(wslpath -w "$root/docs")" < /dev/null)
     chmod 644 docs/shinku.png docs/browsers.png
 fi
 

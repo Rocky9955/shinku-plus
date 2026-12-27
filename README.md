@@ -16,7 +16,7 @@ A fast, native disk usage analyzer and cleaner for Windows, macOS, Linux and WSL
 
 [**Website**](https://handcut-sh.github.io/shinku/) · [**Download for Windows, macOS and Linux**](https://github.com/handcut-sh/shinku/releases/latest) · [What it finds](#what-it-finds) · [Is it safe?](#is-it-safe) · [Install](#install)
 
-![Shinku showing the user folder of a made-up person: 83.7 of 121.7 GB is red](docs/shinku.png)
+![Shinku showing the user folder of a made-up person: most of it is red](docs/shinku.png)
 
 </div>
 

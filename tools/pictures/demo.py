@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the user folder of a made-up person for pictures of Shinku: tools/pictures/demo.py FOLDER
 
-FOLDER must be new and on a Windows disk. The files get their size without being written, so this is
+Runs in WSL or on Windows. FOLDER must be new and on a Windows disk. The files get their size without being written, so this is
 quick, but they do take the space (about 130 GB) until you delete the folder.
 """
 import os, subprocess, sys, time
@@ -54,7 +54,8 @@ def file_name(folder, i):
 def main():
     root = os.path.abspath(sys.argv[1])
     os.makedirs(root)
-    wide = subprocess.run(["wslpath", "-w", root], capture_output=True, text=True, check=True).stdout.strip()
+    # From WSL or on Windows itself.
+    wide = root if os.name == "nt" else subprocess.run(["wslpath", "-w", root], capture_output=True, text=True, check=True).stdout.strip()
     lines = ["@echo off"]
     for folder, size, _, count in FOLDERS:
         os.makedirs(f"{root}/{folder}")
@@ -66,7 +67,7 @@ def main():
     batch = f"{root}/make.cmd"
     with open(batch, "w", newline="\r\n") as f:
         f.write("\n".join(lines) + "\n")
-    subprocess.run(["cmd.exe", "/c", wide + "\\make.cmd"], cwd="/mnt/c", check=True)
+    subprocess.run(["cmd.exe", "/c", wide + "\\make.cmd"], cwd="C:/" if os.name == "nt" else "/mnt/c", check=True)
     os.remove(batch)
     for marker in MARKERS:
         with open(f"{root}/Projects/{marker}", "w") as f:

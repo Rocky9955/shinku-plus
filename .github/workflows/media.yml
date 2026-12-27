@@ -1,32 +1,103 @@
+# Keeps the pictures, the icons and the social preview card up to date, and commits what changed.
+# Once CI has passed for a push to master that changed the window, the pictures of the README and
+# the website are taken again with the program that CI built.
 name: Media
-
-# Automatically regenerates icons and the 1280x640 social preview card whenever their
-# sources change on master (or when triggered manually). Desktop screenshots are still
-# captured locally via `cd site && bun run media`.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
   push:
     branches: [master]
     paths:
       - tools/pictures/icon.py
-      - docs/shinku.png
-      - docs/browsers.png
       - site/social.json
       - .github/workflows/media.yml
   workflow_dispatch:
 
 concurrency:
-  group: media-${{ github.ref }}
-  cancel-in-progress: true
+  group: media-${{ github.ref }} # one at a time, because each of them can push a commit
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 jobs:
+  pictures:
+    name: Take the pictures
+    # A pull request can come from a branch that is named master too.
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      taken: ${{ steps.window.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: See if the window changed since the last pictures
+        id: window
+        shell: bash
+        run: |
+          last=$(git log -1 --format=%H -- docs/shinku.png docs/browsers.png)
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet "$last" HEAD -- src tools/pictures; then
+            echo "Nothing changed since $last"
+          else
+            echo changed=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: Get the program that CI built
+        if: steps.window.outputs.changed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -eu
+          run=${RUN:-$(gh run list --workflow ci.yml --branch master --event push --status success -L 1 --json databaseId --jq '.[0].databaseId')}
+          gh run download "$run" -n shinku-windows -D package
+          7z x -oapp package/*-portable.zip
+          mv "$(find app -name Shinku.exe)" Shinku.exe
+      - uses: handcut-sh/.github/actions/display@main
+        if: steps.window.outputs.changed
+      - name: Take the pictures
+        if: steps.window.outputs.changed
+        shell: pwsh
+        run: |
+          # The files of the made-up person have 130 GB, but nothing is written into them: on a disk
+          # that grows as it fills they take next to nothing.
+          $disk = "$env:RUNNER_TEMP\demo.vhdx"
+          "create vdisk file=$disk maximum=200000 type=expandable", "select vdisk file=$disk", 'attach vdisk', 'create partition primary',
+              'format fs=ntfs quick', 'assign letter=V' | Set-Content "$env:RUNNER_TEMP/disk.txt"
+          diskpart /s "$env:RUNNER_TEMP/disk.txt"
+          if ($LASTEXITCODE) { throw 'No disk for the files' }
+          python tools/pictures/demo.py V:/Alex
+          if ($LASTEXITCODE) { throw 'No files' }
+          New-Item -ItemType Directory pictures/docs | Out-Null
+          ./tools/pictures/shots.ps1 -Exe Shinku.exe -Demo V:\Alex -Out pictures/docs
+      - uses: actions/upload-artifact@v7.0.2
+        if: steps.window.outputs.changed
+        with:
+          name: pictures
+          path: pictures/
+          if-no-files-found: error
+
   refresh:
+    name: Commit what changed
+    needs: pictures
+    if: ${{ !cancelled() && (needs.pictures.outputs.taken || github.event_name == 'push') }}
+    permissions:
+      contents: write
+      actions: write
     uses: handcut-sh/.github/.github/workflows/refresh-media.yml@main
     with:
       refresh_cmd: tools/pictures/refresh-media.sh --skip-shots
-      commit_paths: assets docs/social-preview.png
-      branch: master
-      pages_workflow: pages.yml
+      commit_paths: assets docs
+      pictures: ${{ needs.pictures.outputs.taken && 'pictures' || '' }}
+      branch: ${{ github.ref_name }}
+      pages_workflow: ${{ github.ref_name == 'master' && 'pages.yml' || '' }}
