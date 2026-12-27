@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Draws the icons in assets: a drop of blood around the hub of a disk, with the quarter that can go
-in coral. The shape is that of `drop_edge` in src/view/tiles.blood and of the shader. Run after
-changing it.
+"""Draws the icons in assets using Shinku's canonical sliced-drop mark (60-degree sliced crimson
+teardrop, matching handcut-sh/brand, src/view/tiles.blood, and src/shaders/fill.blood).
 
 shinku.ico is for Windows, shinku.png for Linux and shinku.icns for macOS, which puts it on a tile.
 shinku-dev.ico is for local Windows builds: a smaller drop above a yellow DEV tag."""
@@ -14,9 +13,13 @@ SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 # The types of PNG images in an .icns file, by their size in pixels.
 ICNS = ((b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256), (b"ic09", 512), (b"ic10", 1024))
 
-HEIGHT = 1.145
-JOIN, BELLY_Y, BELLY_R = 0.4217, 0.715, 0.43
-HUB, QUARTER, GAP = 0.11, 0.31, 0.025
+# Exact 64x64 Euclidean geometry of the sliced teardrop:
+# Circle centered at (32, 39) radius 17, 60-degree tangent cone meeting at (32, 5),
+# sliced by a 4-unit 60-degree kerf along normal (sqrt(3)/2, 1/2).
+SQRT3 = math.sqrt(3.0)
+COS30 = SQRT3 / 2.0
+CUT_LEFT = 45.214
+CUT_RIGHT = 49.214
 
 
 def rgb(value):
@@ -28,28 +31,23 @@ def blend(a, b, t):
     return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
-def drop(x, y, shine):
-    """The colour of the mark at a point in units of its width, or None outside it."""
-    if not 0.0 <= y <= HEIGHT:
+def sliced_drop(ux, uy, main_hex=0xe3243d, accent_hex=0xff7a6b):
+    """Returns RGB color at (ux, uy) in 64x64 mark coordinates, or None outside the mark."""
+    if uy < 5.0 or uy > 56.0:
         return None
-    if y >= JOIN:
-        half, middle = math.sqrt(max(BELLY_R ** 2 - (y - BELLY_Y) ** 2, 0.0)), 0.5
+    if uy <= 30.5:
+        half = (uy - 5.0) / SQRT3
     else:
-        t = y / JOIN
-        half, middle = 0.3145 * t ** 1.25, 0.5 + 0.07 * (1.0 - t) ** 2
-    if abs(x - middle) > half:
+        dy = uy - 39.0
+        half = math.sqrt(max(289.0 - dy * dy, 0.0))
+    if abs(ux - 32.0) > half:
         return None
-    dx, dy = x - 0.5, y - BELLY_Y
-    r = math.hypot(dx, dy)
-    if r < HUB:
-        return rgb(0x14070a)
-    if dx > GAP and dy > GAP and r < QUARTER:
-        return blend(rgb(0xff8f7c), rgb(0xff6456), (dx + dy) / 0.45)
-    if dx > -GAP and dy > -GAP and r < QUARTER + GAP:
-        return rgb(0x2a040b)
-    if shine and dx < -0.12 and dy < 0.12 and abs(math.hypot(dx - 0.03, dy - 0.02) - 0.32) < 0.018:
-        return rgb(0xffb4a8)
-    return blend(rgb(0xee1f38), rgb(0x7c0619), (x + y - 0.6) / 1.2)
+    s = COS30 * ux + 0.5 * uy
+    if s <= CUT_LEFT:
+        return rgb(main_hex)
+    if s >= CUT_RIGHT:
+        return rgb(accent_hex)
+    return None
 
 
 def raster(size, colour, fine=4):
@@ -75,16 +73,9 @@ def raster(size, colour, fine=4):
     return rows
 
 
-def placed(left, top, height, x, y, shine):
-    """The mark, `height` pixels high, with the top left of its box at (left, top)."""
-    unit = height / HEIGHT
-    return drop((x - left) / unit, (y - top) / unit, shine)
-
-
 def mark(size):
-    height = size * 0.98
-    left = (size - height / HEIGHT) / 2
-    return raster(size, lambda x, y: placed(left, size * 0.01, height, x, y, size >= 32), 4 if size <= 256 else 3)
+    scale = 64.0 / size
+    return raster(size, lambda x, y: sliced_drop(x * scale, y * scale), 4 if size <= 256 else 3)
 
 
 def in_rounded(x, y, left, top, right, bottom, radius):
@@ -94,17 +85,19 @@ def in_rounded(x, y, left, top, right, bottom, radius):
 
 
 def tile(size):
-    """The macOS icon: the mark on a dark rounded square, with the usual margin around it."""
+    """The macOS icon: the sliced teardrop on a deep crimson rounded square tile."""
     edge = size * 100 / 1024
-    height = size * 0.60
-    left = (size - height / HEIGHT) / 2
-    top = (size - height) / 2
+    inner = size - 2.0 * edge
+    # Place the 64x64 mark centered inside the tile at 78% of the tile span.
+    span = inner * 0.78
+    origin = (size - span) / 2.0
+    scale = 64.0 / span
 
     def colour(x, y):
         if not in_rounded(x, y, edge, edge, size - edge, size - edge, size * 185 / 1024):
             return None
-        found = placed(left, top, height, x, y, size >= 64)
-        return found if found else blend(rgb(0x2a1118), rgb(0x0b0809), (y - edge) / (size - 2 * edge))
+        found = sliced_drop((x - origin) * scale, (y - origin) * scale, main_hex=0xf3f3ef, accent_hex=0xff9d92)
+        return found if found else blend(rgb(0xc6152e), rgb(0x9b0d21), (y - edge) / inner)
 
     return raster(size, colour, 4 if size <= 256 else 2)
 
@@ -128,10 +121,11 @@ def dev(size):
     """A smaller mark above a DEV tag. Small sizes get letters that sit on whole pixels."""
     tall = max(7, round(size * 0.40))
     top = size - tall
-    height = top + size * 0.04
-    left = (size - height / HEIGHT) / 2
+    span = top * 1.12
+    ox = (size - span) / 2.0
+    oy = -span * 0.05
+    scale = 64.0 / span
     small = size < 48
-    # A pixel of the small letters, and the corner of the word.
     dot = max(1, min((size - 2) // 11, (tall - 2) // 5))
     x0, y0 = (size - 11 * dot) // 2, top + (tall - 5 * dot + 1) // 2
     step = tall * 0.15
@@ -151,7 +145,7 @@ def dev(size):
     def colour(x, y):
         if in_rounded(x, y, 0, top, size, size, 0 if size < 24 else size * 0.09):
             return rgb(0x0b0809) if letter(x, y) else rgb(0xd9b15c)
-        return placed(left, 0.0, height, x, y, size >= 32)
+        return sliced_drop((x - ox) * scale, (y - oy) * scale)
 
     return raster(size, colour)
 

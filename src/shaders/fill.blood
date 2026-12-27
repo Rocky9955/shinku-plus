@@ -23,40 +23,33 @@ static inline float shinku_clip(device const QuadInst &q, device const ClipRect 
     return clip_reject(q.clip, pt) ? 0.0f : 1.0f;
 }
 
-// Half the width and the middle of the brand drop at height `y`, in units of its box width. The box
-// is 1.145 high. A round belly, and a tip that leans to the right.
-static inline float2 shinku_drop(float y) {
-    if (y >= 0.4217f) {
-        float dy = y - 0.715f;
-        return float2(sqrt(max(0.43f * 0.43f - dy * dy, 0.0f)), 0.5f);
-    }
-    float t = max(y, 0.0f) / 0.4217f;
-    return float2(0.3145f * pow(t, 1.25f), 0.5f + 0.07f * (1.0f - t) * (1.0f - t));
+// Half the width of the sliced teardrop at height `uy` (5..56 in 64x64 mark units).
+static inline float shinku_drop_half(float uy) {
+    if (uy <= 30.5f) return (uy - 5.0f) * 0.57735027f;
+    float dy = uy - 39.0f;
+    return sqrt(max(289.0f - dy * dy, 0.0f));
 }
 
 static inline float4 shinku_brand(float2 local, float2 size, float share, float phase, float aa) {
     float unit = min(size.x, size.y / 1.145f);
     float2 p = local / unit;
-    float soft = aa / unit;
-    float2 edge = shinku_drop(p.y);
-    float cover = shinku_in(max(abs(p.x - edge.y) - edge.x, max(-p.y, p.y - 1.145f)), soft);
-    float2 hub = p - float2(0.5f, 0.715f);
-    float r = length(hub);
-    // The centre of a disk, and the quarter that can go.
-    cover *= 1.0f - shinku_in(r - 0.11f, soft);
+    float scale = 51.0f / 1.145f;
+    float ux = 32.0f + (p.x - 0.5f) * scale;
+    float uy = 5.0f + p.y * scale;
+    float soft = (aa / unit) * scale;
+    float half = shinku_drop_half(clamp(uy, 5.0f, 56.0f));
+    float d_drop = max(abs(ux - 32.0f) - half, max(5.0f - uy, uy - 56.0f));
+    float s = 0.8660254f * ux + 0.5f * uy;
+    float left_cover = shinku_in(max(d_drop, s - 45.214f), soft);
+    float right_cover = shinku_in(max(d_drop, 49.214f - s), soft);
+    float cover = clamp(left_cover + right_cover, 0.0f, 1.0f);
     float surface = 1.145f * (1.0f - share) + 0.012f * sin(p.x * 11.0f + phase * 6.2831853f * 2.0f) * step(0.02f, share) * step(share, 0.98f);
-    float full = shinku_in(surface - p.y, soft);
-    float3 body = mix(shinku_rgb(0xe41b33), shinku_rgb(0x86071c), clamp((p.x + p.y - 0.6f) / 1.2f, 0.0f, 1.0f));
-    float quarter = shinku_in(max(max(0.0f - hub.x, 0.0f - hub.y) + 0.025f, r - 0.31f), soft);
-    float gap = shinku_in(max(max(-hub.x - 0.025f, -hub.y - 0.025f), r - 0.335f), soft);
-    body = mix(body, shinku_rgb(0x2a040b), gap * (1.0f - quarter));
-    body = mix(body, shinku_rgb(0xff7a68), quarter);
-    float shine = shinku_in(abs(length(hub - float2(0.03f, 0.02f)) - 0.32f) - 0.018f, soft) * step(hub.x, -0.12f) * step(hub.y, 0.12f);
-    body = mix(body, shinku_rgb(0xffc3b8), shine * 0.75f);
-    float3 dry = mix(shinku_rgb(0x2b151a), body, 0.14f);
+    float full = shinku_in(surface - p.y, aa / unit);
+    float3 body = mix(shinku_rgb(0xe3243d), shinku_rgb(0xff7a6b), right_cover / max(cover, 1e-4f));
+    float3 dry = mix(shinku_rgb(0x2b151a), body, 0.16f);
     float3 col = mix(dry, body, full);
-    float line = shinku_in(abs(p.y - surface) - 0.016f, soft) * step(0.02f, share) * step(share, 0.98f);
-    col = mix(col, shinku_rgb(0xff8b78), line);
+    float line = shinku_in(abs(p.y - surface) - 0.016f, aa / unit) * step(0.02f, share) * step(share, 0.98f);
+    col = mix(col, shinku_rgb(0xff9d92), line);
     return float4(col, cover);
 }
 

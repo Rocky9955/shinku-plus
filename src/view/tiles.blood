@@ -39,44 +39,42 @@ fn flat_cell(mut v: ui.View<Msg>, c: Cell, r: ui.Rect, alpha: f32, hot: bool) {
     }
 }
 
-/// Half the width and the middle of the brand drop at height `y`, in units of its width. The shape is
-/// that of `shinku_drop` in the shader and of `tools/pictures/icon.py`.
-priv fn drop_edge(y: f32) -> (f32, f32) {
-    if y >= 0.4217 {
-        let dy = y - 0.715
-        return (std.f32.sqrt(std.num.max(0.43 * 0.43 - dy * dy, 0.0)), 0.5)
-    }
-    let t = std.num.max(y, 0.0) / 0.4217
-    (0.3145 * std.f32.pow(t, 1.25), 0.5 + 0.07 * (1.0 - t) * (1.0 - t))
+/// Half the width of the sliced teardrop at height `uy` (5..56 in 64x64 mark units).
+priv fn drop_half(uy: f32) -> f32 {
+    if uy <= 30.5 { return (uy - 5.0) * 0.57735027 }
+    let dy = uy - 39.0
+    std.f32.sqrt(std.num.max(289.0 - dy * dy, 0.0))
 }
 
-/// Half of the width of a circle of radius `r` at `dy` from its middle.
-priv fn chord(r: f32, dy: f32) -> f32 { std.f32.sqrt(std.num.max(r * r - dy * dy, 0.0)) }
-
-/// The brand drop, `size` wide, filled from the bottom to `level`: thin strips, with the hub of a
-/// disk left open and the quarter that can go in coral.
+/// The brand drop, `size` wide and `1.145 * size` tall, filled from the bottom to `level`.
 fn flat_drop(mut v: ui.View<Msg>, x: f32, y: f32, size: f32, level: f32) {
     let rows = std.num.clamp((size * 1.145).to_u64(), 16, 100)
     let step = 1.145 / rows.to_f32()
     let surface = 1.145 * (1.0 - std.num.clamp(level, 0.0, 1.0))
+    let scale = 51.0 / 1.145
+    let inv = 1.0 / scale
     for i in 0..rows {
         let at = (i.to_f32() + 0.5) * step
-        let (half, mid) = drop_edge(at)
+        let uy = 5.0 + at * scale
+        let half = drop_half(uy)
+        let left = 32.0 - half
+        let right = 32.0 + half
+        let cut_l = (45.214 - 0.5 * uy) / 0.8660254
+        let cut_r = (49.214 - 0.5 * uy) / 0.8660254
         let full = at >= surface
-        let body = ink(if full { if at < 0.72 { 0xd8152d } else { 0xae0d24 } } else { 0x3a171e }, 1.0)
+        let main_ink = ink(if full { 0xe3243d } else { 0x3a171e }, 1.0)
+        let accent_ink = ink(if full { 0xff7a6b } else { 0x5c262e }, 1.0)
         let top = y + i.to_f32() * step * size
         let high = step * size
-        let left = mid - half
-        let right = mid + half
-        let dy = at - 0.715
-        let hub = chord(0.11, dy)
-        if hub > 0.0 {
-            slab(mut v, x + left * size, top, (mid - hub - left) * size, high, body)
-            slab(mut v, x + (mid + hub) * size, top, (right - mid - hub) * size, high, body)
-        } else { slab(mut v, x + left * size, top, (right - left) * size, high, body) }
-        if dy > 0.025 && dy < 0.31 {
-            let from = mid + std.num.max(hub, 0.025)
-            slab(mut v, x + from * size, top, (mid + chord(0.31, dy) - from) * size, high, ink(if full { 0xff7a68 } else { 0x6b3038 }, 1.0))
+        let l_end = std.num.min(right, cut_l)
+        if l_end > left {
+            let px = x + (0.5 + (left - 32.0) * inv) * size
+            slab(mut v, px, top, (l_end - left) * inv * size, high, main_ink)
+        }
+        let r_start = std.num.max(left, cut_r)
+        if right > r_start {
+            let px = x + (0.5 + (r_start - 32.0) * inv) * size
+            slab(mut v, px, top, (right - r_start) * inv * size, high, accent_ink)
         }
     }
 }
