@@ -34,7 +34,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      taken: ${{ steps.window.outputs.changed }}
+      taken: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -80,7 +80,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'No files' }
           New-Item -ItemType Directory pictures/docs | Out-Null
           ./tools/pictures/shots.ps1 -Exe Shinku.exe -Demo V:\Alex -Out pictures/docs
-      - uses: actions/upload-artifact@v7.0.2
+      - id: upload
+        uses: actions/upload-artifact@v7.0.2
         if: steps.window.outputs.changed
         with:
           name: pictures
