@@ -26,6 +26,8 @@ WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
+; Makes Windows draw the shortcuts again: it keeps showing an older version's icon otherwise.
+ChangesAssociations=yes
 OutputBaseFilename=Shinku-{#Version}-windows-x64-setup
 
 [Languages]
