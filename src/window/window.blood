@@ -17,8 +17,8 @@ pub fn load_font(mut sh: ui.Window) needs { ui.WindowHost } {
     else if os == 1 { let _ = sh.font(SERIF, SERIF_FILE, 2) }
 }
 
-fn window(move app: App, jobs: std.sync.Channel<Job>, wishes: std.sync.Channel<str>, results: std.sync.Channel<Done>) -> u8 needs { std.sys.Fs, ui.WindowHost, Skin, TitleBar, std.tasks.Tasks, std.os.Libc, Folder, std.sys.Process } {
-    let sh = ui.Window.open(OPEN_W, OPEN_H, "Shinku", ui.tokens.Theme.Dark, ui.SurfaceMode.Standard { unified_toolbar: true, min_w_pt: 900.0, min_h_pt: 640.0 })
+fn window(move app: App, jobs: std.sync.Channel<Job>, chores: std.sync.Channel<Job>, wishes: std.sync.Channel<str>, results: std.sync.Channel<Done>) -> u8 needs { std.sys.Fs, ui.WindowHost, Skin, TitleBar, std.tasks.Tasks, std.os.Libc, Folder, std.sys.Process } {
+    let sh = ui.Window.open(OPEN_W, OPEN_H, "Shinku Plus", ui.tokens.Theme.Dark, ui.SurfaceMode.Standard { unified_toolbar: true, min_w_pt: 900.0, min_h_pt: 640.0 })
     if !sh.is_open() { return 2 }
     defer sh.close()
     windows_icon()
@@ -28,12 +28,12 @@ fn window(move app: App, jobs: std.sync.Channel<Job>, wishes: std.sync.Channel<s
     app.three_d.enabled = dress_three_d(sh)
     let scene = ui.Scene.open<Msg>(2048, OPEN_W, OPEN_H)
     app.act(.Scan(.Rescan))
-    while scan_session(mut app, mut sh, mut scene, jobs, wishes, results) {}
+    while scan_session(mut app, mut sh, mut scene, jobs, chores, wishes, results) {}
     if app.update.stage == .Restarting { RESTART } else { 0 }
 }
 
 /// Reads the disk once and shows it until the window closes (false) or another scan is wanted (true).
-priv fn scan_session(mut app: App, mut sh: ui.Window, mut scene: ui.Scene<Msg>, jobs: std.sync.Channel<Job>, wishes: std.sync.Channel<str>, results: std.sync.Channel<Done>) -> bool needs { std.sys.Fs, ui.WindowHost, TitleBar, std.tasks.Tasks, std.os.Libc, Folder, std.sys.Process } {
+priv fn scan_session(mut app: App, mut sh: ui.Window, mut scene: ui.Scene<Msg>, jobs: std.sync.Channel<Job>, chores: std.sync.Channel<Job>, wishes: std.sync.Channel<str>, results: std.sync.Channel<Done>) -> bool needs { std.sys.Fs, ui.WindowHost, TitleBar, std.tasks.Tasks, std.os.Libc, Folder, std.sys.Process } {
     let scan = Scan.new(app.scan.wake)
     defer (move scan).close()
     let root = app.disk.root.clone()
@@ -42,7 +42,7 @@ priv fn scan_session(mut app: App, mut sh: ui.Window, mut scene: ui.Scene<Msg>, 
     let again = false
     scope {
         let reader = fork { scan.run(root) }
-        again = ui_loop(mut app, mut sh, mut scene, scan, jobs, wishes, results)
+        again = ui_loop(mut app, mut sh, mut scene, scan, jobs, chores, wishes, results)
         // Also stops a scan that the window was closed on.
         scan.cancel()
         reader.join_ok()
@@ -50,7 +50,7 @@ priv fn scan_session(mut app: App, mut sh: ui.Window, mut scene: ui.Scene<Msg>, 
     again
 }
 
-priv fn ui_loop(mut app: App, mut sh: ui.Window, mut scene: ui.Scene<Msg>, scan: Scan, jobs: std.sync.Channel<Job>, wishes: std.sync.Channel<str>, results: std.sync.Channel<Done>) -> bool needs { std.sys.Fs, ui.WindowHost, TitleBar } {
+priv fn ui_loop(mut app: App, mut sh: ui.Window, mut scene: ui.Scene<Msg>, scan: Scan, jobs: std.sync.Channel<Job>, chores: std.sync.Channel<Job>, wishes: std.sync.Channel<str>, results: std.sync.Channel<Done>) -> bool needs { std.sys.Fs, ui.WindowHost, TitleBar } {
     let events: buf<ui.engine.HostEvent> = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let moving = true
     let start = std.perf.now_ns()
@@ -58,7 +58,8 @@ priv fn ui_loop(mut app: App, mut sh: ui.Window, mut scene: ui.Scene<Msg>, scan:
     loop {
         if !take_events(mut app, mut sh, mut scene, mut events, moving) { return false }
         if std.mem.replace(mut app.outbox.clipboard, .None) is .Some(path) { let _ = sh.clipboard_write(usual_path(path)) }
-        let rescan = hand_out_jobs(mut app, jobs, wishes)
+        app.see_open(std.perf.now_ns())
+        let rescan = hand_out_jobs(mut app, jobs, chores, wishes)
         if app.update.stage == .Restarting { return false }
         if rescan { return true }
         loop {
@@ -105,13 +106,15 @@ priv fn take_events(mut app: App, mut sh: ui.Window, mut scene: ui.Scene<Msg>, m
 }
 
 /// Sends the jobs to their workers. True when one of them was a new scan.
-priv fn hand_out_jobs(mut app: App, jobs: std.sync.Channel<Job>, wishes: std.sync.Channel<str>) -> bool {
+priv fn hand_out_jobs(mut app: App, jobs: std.sync.Channel<Job>, chores: std.sync.Channel<Job>, wishes: std.sync.Channel<str>) -> bool {
     let rescan = false
     let waiting = std.mem.replace(mut app.outbox.jobs, [])
     for job in move waiting {
         match move job {
             .Scan => { rescan = true }
             .Update { version } => { let _ = wishes.try_send(move version) }
+            .Find(tab) => { let _ = chores.try_send(.Find(tab)) }
+            .Clean { tab, finds } => { let _ = chores.try_send(.Clean { tab, finds: move finds }) }
             other => { let _ = jobs.try_send(move other) }
         }
     }

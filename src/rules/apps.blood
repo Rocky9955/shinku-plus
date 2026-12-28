@@ -45,7 +45,7 @@ fn app_name(path: str) -> str {
     ""
 }
 
-priv fn holds_apps(lower: str) -> bool {
+fn holds_apps(lower: str) -> bool {
     match lower {
         "programs" | "packages" | "google" | "microsoft" | "bravesoftware" | "mozilla" | "adobe" | "jetbrains" | "opera software" => true
         _ => false
@@ -63,6 +63,7 @@ priv fn friendly(folder: str) -> str {
         "epicgameslauncher" | "epic" | "com.epicgames.eglv2" => "Epic Games"
         "ai.opencode.desktop" | "opencodedesktop" => "Opencode"
         "youtube-music" => "YouTube Music"
+        "smart code ltd" => "Stremio"
         "brave-browser" | "com.brave.browser" => "Brave"
         "google-chrome" | "chrome" => "Chrome"
         "microsoft-edge" | "microsoft edge" | "msedge" | "com.microsoft.edgemac" => "Edge"

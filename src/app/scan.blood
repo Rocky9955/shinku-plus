@@ -37,6 +37,7 @@ pub fn App.scan_merged(mut a: App, reading: bool) {
     a.disk.finish()
     if a.map.focus != 0 || a.list.filters.active() { a.refilter() } else { a.collect_results() }
     a.lay_out(true)
+    a.extras.stale = true
 }
 
 /// Reads the folder again. Delete mode, the sort order and the update stay as they are.

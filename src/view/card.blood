@@ -89,7 +89,7 @@ priv fn card_actions(a: App, mut v: ui.View<Msg>, w: f32, node: u32) {
         if other { plain_button(mut v, "mode", if a.removal.mode == .Off { "Remove…" } else { "Change delete mode…" }, w - 84.0, 34.0, .Removal(.ModePage)) }
         let os = std.os.target_os()
         let short = can || other
-        let label = if short { "Reveal" } else if os == 2 { "Show in File Explorer" } else if std.os.linux() { "Show parent" } else { "Show in Finder" }
+        let label = if short { "Reveal" } else if os == 2 { "Show in File Explorer" } else if std.os.linux() { "Show in file manager" } else { "Show in Finder" }
         plain_button(mut v, "reveal", label, if short { 76.0 } else { w }, 34.0, .Folder(.Reveal))
     }
 }

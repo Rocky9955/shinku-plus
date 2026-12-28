@@ -4,6 +4,10 @@ namespace shinku
 /// The version of this build. It is set only here: packages and release tags take it from this line.
 pub const VERSION: str = "0.3.3"
 
+/// Shinku Plus is a build of its own. The releases below are of the original Shinku, and an update
+/// would put that in its place.
+const SELF_UPDATE: bool = false
+
 priv const RELEASES: str = "https://github.com/handcut-sh/shinku/releases"
 
 /// The numbers of a final release such as `1.2.3`.

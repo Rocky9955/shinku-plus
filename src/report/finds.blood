@@ -1,0 +1,21 @@
+/// `--find PAGE`: prints what a page of the panel would list. It never removes anything.
+namespace shinku
+
+fn page_named(name: str) -> Option<Tab> {
+    for t in TABS { if t != .Cleanup && std.text.ascii_lower_str(t.label()) == name { return .Some(t) } }
+    .None
+}
+
+fn print_finds(name: str, home: str, own: str) -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let .Some(tab) = page_named(name) else {
+        std.sys.Stdio.eprintln("usage: shinku-plus ROOT --find system|duplicates|leftovers")
+        return 2
+    }
+    let text = ""
+    for f in find_for(tab, home, own, seconds_now(), { => false }) {
+        text.push("${size_text(f.bytes)}\t${f.title}\t${f.detail}\n")
+        if !f.names.is_empty() { text.push("\t${names_text(f.names)}\n") }
+        for s in f.spots { text.push("\t${s.path}\n") }
+    }
+    print(if text == "" { "Nothing found.\n" } else { text })
+}

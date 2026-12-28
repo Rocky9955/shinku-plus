@@ -6,12 +6,12 @@ Shinku removes files on your machine when Delete mode is enabled, scans WSL dist
 
 Please **do not** open a public issue for security vulnerabilities (for example: symlink/junction traversal bypassing deletion guards, updater integrity bypasses, or command/argument injection in WSL scanning or file manager opening).
 
-Instead, report it privately via [GitHub Security Advisories](https://github.com/handcut-sh/shinku/security/advisories/new).
+Instead, report it privately via [GitHub Security Advisories](https://github.com/Rocky9955/shinku-plus/security/advisories/new). Report it to [the original Shinku](https://github.com/handcut-sh/shinku/security/advisories/new) only if it happens there too.
 
 Include:
 
 - A description of the issue and affected platform(s)
-- The Shinku version (`shinku --version`)
+- The Shinku version (`shinku-plus --version`)
 - Minimal steps to reproduce
 
 ## Reporting a false positive

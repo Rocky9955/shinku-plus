@@ -1,0 +1,161 @@
+/// Finds identical files among the user's own, and moves the spare ones to the Trash.
+namespace shinku
+
+/// Smaller files are not worth a look.
+priv const LEAST_COPY: u64 = 1_000_000
+
+priv const FIRST_PART: u64 = 65_536
+
+/// Files that belong to a program. Two programs with the same one both need it.
+priv const PARTS_OF_APPS: [str; 10] = [".efi", ".so", ".dll", ".pak", ".jar", ".asar", ".node", ".pyc", ".vdi", ".qcow2"]
+
+/// Folders whose content belongs together, down to the last file.
+priv const WHOLES: [str; 9] = ["efi", "node_modules", "site-packages", "venv", "__pycache__", "drive_c", "steamapps", "steamlibrary", "target"]
+
+/// A file large enough to look at.
+priv struct Sized { path: str, spot: Spot, bytes: u64, written: i64 }
+
+fn part_of_app(name: str) -> bool {
+    let lower = std.text.ascii_lower_str(name)
+    for end in PARTS_OF_APPS { if lower.ends_with(end) { return true } }
+    lower.contains(".so.")
+}
+
+/// Whether the search goes into a folder with this name.
+fn searched(name: str) -> bool {
+    if name.starts_with(".") || name.contains("\u{FFFD}") { return false }
+    let lower = std.text.ascii_lower_str(name)
+    for whole in WHOLES { if lower == whole { return false } }
+    true
+}
+
+/// Identical files in the folders that the user sees. `stopped` ends the search early.
+fn find_duplicates(home: str, stopped: () -> bool) -> Vec<Find> needs { std.sys.Fs } {
+    let files = large_files(home, stopped)
+    // Only files of one size can be equal.
+    let by_size: std.Map<u64, Vec<u64>> = std.Map.new()
+    for i in 0..files.len() { by_size.push_entry(files[i].bytes, i) }
+    let out: Vec<Find> = []
+    let groups = by_size.values()
+    for group in groups {
+        if group.len() < 2 { continue }
+        for near in split_equal(files, group, FIRST_PART, stopped) {
+            for same in split_equal(files, near, 0xFFFF_FFFF_FFFF, stopped) { out.push(copies_of(files, same)) }
+        }
+        if stopped() { return [] }
+    }
+    out.sort_by(|a, b| b.bytes.cmp(a.bytes).then(a.title.cmp(b.title)))
+    out
+}
+
+priv fn large_files(home: str, stopped: () -> bool) -> Vec<Sized> needs { std.sys.Fs } {
+    let out: Vec<Sized> = []
+    let .Some((_, top)) = spot_of(home) else { return out }
+    let seen: std.Set<u64> = std.Set.new()
+    let waiting: Vec<str> = [home.clone()]
+    while !waiting.is_empty() && !stopped() {
+        let folder = try { waiting.pop()? } catch { std.NotFound {} => break }
+        let entries = names_in(folder)
+        // The files of a project belong together. They are in Git anyway.
+        if folder != home && (for e in entries { if e.name == ".git" { break true } } else { false }) { continue }
+        for e in entries {
+            if !searched(e.name) { continue }
+            let path = "$folder/${e.name}"
+            if e.kind == .Dir {
+                if spot_of(path) is .Some((_, st)) { if st.dev == top.dev { waiting.push(move path) } }
+                continue
+            }
+            if e.kind != .File || part_of_app(e.name) { continue }
+            let .Some((spot, st)) = spot_of(path) else { continue }
+            // Two names of one file share their space.
+            if st.kind != .File || st.len < LEAST_COPY || st.dev != top.dev || !seen.insert(st.inode) { continue }
+            out.push(Sized { path: move path, spot: spot.copy_of(), bytes: st.len, written: st.modified.ns })
+        }
+    }
+    out
+}
+
+/// Splits files of one size into those that start alike, up to `limit` bytes. Drops the single ones.
+priv fn split_equal(files: Vec<Sized>, group: Vec<u64>, limit: u64, stopped: () -> bool) -> Vec<Vec<u64>> needs { std.sys.Fs } {
+    let by_print: std.Map<str, Vec<u64>> = std.Map.new()
+    for i in group {
+        if stopped() { return [] }
+        if fingerprint(files[i].path, limit) is .Some(print) { by_print.push_entry(move print, i) }
+    }
+    let out = by_print.values()
+    out.retain(|g| g.len() > 1)
+    out
+}
+
+/// A hash of the first `limit` bytes. Nothing when the file cannot be read.
+fn fingerprint(path: str, limit: u64) -> Option<str> needs { std.sys.Fs } {
+    try {
+        let fd = std.sys.Fs.open(path, .ReadNonBlockNoFollow)?
+        defer std.sys.Fs.close_quiet(move fd)
+        let hash = std.hash.Blake3.new()
+        let part = std.bytes.Bytes.new()
+        let at: u64 = 0
+        while at < limit {
+            part.clear()
+            let got = std.sys.Fs.read_at(fd, at, std.num.min(limit - at, 1_048_576), mut part)?
+            if got == 0 { break }
+            hash.update(part.view_of())
+            at += got
+        }
+        let text = ""
+        let sum = hash.finish()
+        std.enc.push_hex(mut text, sum, 32)
+        .Some(move text)
+    } catch { std.sys.IoError { .. } => .None }
+}
+
+/// The entry for a group of identical files. The oldest one comes first and stays.
+priv fn copies_of(files: Vec<Sized>, group: Vec<u64>) -> Find {
+    let order = group.clone()
+    order.sort_by(|a, b| files[a].written.cmp(files[b].written).then(files[a].path.len().cmp(files[b].path.len())).then(files[a].path.cmp(files[b].path)))
+    let spots: Vec<Spot> = []
+    for i in order { spots.push(files[i].spot.copy_of()) }
+    let count = order.len()
+    Find { kind: .Copies, title: std.path.file_name(files[order[0]].path) ?? "", detail: "$count copies · keeps the oldest", bytes: files[order[0]].bytes * (count - 1), spots: move spots }
+}
+
+/// Whether a file at this path is the user's own: in a folder that shows, in the home folder.
+fn own_file(path: str, home: str) -> bool {
+    if home.len() < 2 || !path.starts_with("$home/") || path.contains("\u{FFFD}") { return false }
+    let below = path[home.len() + 1..path.len()].clone()
+    for part in below.split("/") { if part == "" || part.starts_with(".") { return false } }
+    for i in 0..path.len() { if path.byte(i) < 32 || path.byte(i) == 127 { return false } }
+    true
+}
+
+fn same_spot(spot: Spot) -> bool needs { std.sys.Fs } {
+    let .Some((now, st)) = spot_of(spot.path) else { return false }
+    let (a, b) = (now.identity, spot.identity)
+    st.kind == .File && a.device == b.device && a.ino == b.ino && a.ino != 0 && a.seconds == b.seconds && a.nanos == b.nanos
+}
+
+/// Moves one copy to the Trash, after reading it and the one that stays once more. Returns what went
+/// wrong, or nothing.
+fn trash_copy(copy: Spot, stays: Spot, home: str) -> str needs { std.sys.Process, std.sys.Fs, std.os.Libc } {
+    if !own_file(copy.path, home) || !own_file(stays.path, home) || copy.path == stays.path { return KEEP_UNSURE }
+    if !same_spot(copy) || !same_spot(stays) || copy.identity.ino == stays.identity.ino { return "A file changed since the search." }
+    let odd = odd_place(copy.path, copy.identity)
+    if odd != "" { return odd }
+    let .Some(a) = fingerprint(copy.path, 0xFFFF_FFFF_FFFF) else { return "A file cannot be read." }
+    let .Some(b) = fingerprint(stays.path, 0xFFFF_FFFF_FFFF) else { return "A file cannot be read." }
+    if a != b { return "The files are no longer the same." }
+    trash_path(copy.path)
+}
+
+fn clean_copies(asked: Vec<Find>, home: str) -> Outcome needs { std.sys.Process, std.sys.Fs, std.os.Libc } {
+    let o = Outcome {}
+    for f in asked {
+        if f.kind != .Copies || f.spots.len() < 2 { continue }
+        let each = f.bytes / (f.spots.len() - 1)
+        for i in 1..f.spots.len() {
+            let problem = trash_copy(f.spots[i], f.spots[0], home)
+            if problem == "" { o.bytes += each; o.count += 1 } else { o.problem = move problem }
+        }
+    }
+    o
+}

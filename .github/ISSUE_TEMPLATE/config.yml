@@ -1,5 +1,1 @@
-blank_issues_enabled: false
-contact_links:
-  - name: Questions & Discussions
-    url: https://github.com/handcut-sh/shinku/discussions
-    about: Ask a question, share feedback, or show how much space Shinku found
+blank_issues_enabled: true

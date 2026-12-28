@@ -7,6 +7,7 @@ pub fn App.act(mut a: App, msg: Msg) {
     if !msg.keeps_confirmation() { a.removal.cancel_confirmation() }
     // What covers the panel, then a selection, can each swallow the message.
     if a.cover_swallows(msg) { return }
+    if a.extras_swallow(msg) { return }
     if a.selection_swallows(msg) { return }
     match msg {
         .Map(m) => a.on_map(m)
@@ -17,6 +18,7 @@ pub fn App.act(mut a: App, msg: Msg) {
         .Folder(m) => a.on_folder(m)
         .Scan(m) => a.on_scan(m)
         .Update(m) => a.on_update(m)
+        .Extra(m) => a.on_extra(m)
         .Back => a.go_back()
     }
 }

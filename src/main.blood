@@ -2,7 +2,7 @@
 namespace shinku
 
 /// The wall clock, in seconds since 1970.
-priv fn seconds_now() -> u32 needs { std.sys.Clock } {
+fn seconds_now() -> u32 needs { std.sys.Clock } {
     std.num.clamp(std.sys.Clock.wall().ns / 1_000_000_000, 0, 0xFFFF_FFFF).to_u32()
 }
 
@@ -79,6 +79,7 @@ priv fn start(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.FsS
     // The report names the folder as it was asked for, and reads it where it really is.
     if mode == "--json" { return json_scan(root, app.disk.root, app.context.volume, seconds_now()) }
     if mode == "--update" { return update_now(args.view_of()[2..args.len()]) }
+    if mode == "--find" { return print_finds(if args.len() > 2 { args[2].clone() } else { "" }, home, own) }
     app.context.picture = mode == "--picture"
     open_window(move app, root, home, own)
 }
@@ -89,6 +90,9 @@ priv fn open_window(move app: App, root: str, home: str, own: str) -> u8 needs {
     defer (move jobs).release()
     let results: std.sync.Channel<Done> = std.sync.Channel.unbounded()
     defer (move results).release()
+    // Searches and cleanings, which can take long.
+    let chores: std.sync.Channel<Job> = std.sync.Channel.unbounded()
+    defer (move chores).release()
     // Versions that the user wants installed.
     let wishes: std.sync.Channel<str> = std.sync.Channel.unbounded()
     defer (move wishes).release()
@@ -97,11 +101,14 @@ priv fn open_window(move app: App, root: str, home: str, own: str) -> u8 needs {
     let code: u8 = 0
     scope {
         let worker = fork { work_off(jobs, results, home, own) }
-        let updater = fork { keep_current(target.clone(), wishes, results) }
-        code = window(move app, jobs, wishes, results)
+        let helper = fork { work_off(chores, results, home, own) }
+        let updater = fork { if SELF_UPDATE { keep_current(target.clone(), wishes, results) } }
+        code = window(move app, jobs, chores, wishes, results)
         jobs.close()
+        chores.close()
         wishes.close()
         worker.join_ok()
+        helper.join_ok()
         updater.join_ok()
     }
     if code == RESTART && target is .Some(program) {

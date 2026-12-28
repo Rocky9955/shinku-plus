@@ -1,8 +1,8 @@
 /// Opening, showing and copying a folder: actions that leave the window.
 namespace shinku
 
-/// Opening a folder and copying its path work on macOS and Windows.
-fn has_folder_actions() -> bool { std.os.target_os() == 1 || std.os.target_os() == 2 }
+/// Opening a folder and copying its path work on every desktop system.
+fn has_folder_actions() -> bool { std.os.target_os() == 1 || std.os.target_os() == 2 || std.os.linux() }
 
 fn App.on_folder(mut a: App, msg: FolderMsg) {
     match msg {

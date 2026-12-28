@@ -1,4 +1,6 @@
-# Contributing to Shinku
+# Contributing to Shinku Plus
+
+This guide comes from the original [Shinku](https://github.com/handcut-sh/shinku). Its CI, website and releases are not part of this repository.
 
 ## Add an app
 
@@ -22,8 +24,8 @@ Build the Windows app from WSL, with:
 - [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) on Windows, with **Desktop development with C++**
 
 ```sh
-git clone https://github.com/handcut-sh/shinku.git
-cd shinku
+git clone https://github.com/Rocky9955/shinku-plus.git
+cd shinku-plus
 tools/build/windows.sh        # writes dist/Shinku.exe
 ```
 

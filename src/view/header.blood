@@ -17,10 +17,10 @@ priv fn crumbs(a: App, mut v: ui.View<Msg>, w: f32) {
     let brand: f32 = if short { 104.0 } else { 150.0 }
     let (_, mode_w) = mode_label(a, short)
     // The path takes what the fixed parts leave.
-    let room = w - left - 80.0 - mode_w - 4.0 - (if a.update.version.is_some() { 140.0 } else { 0.0 }) - (if a.three_d.enabled { 120.0 } else { 0.0 }) - brand - 4.0 - (if a.context.dev { 44.0 } else { 0.0 })
+    let room = w - left - 80.0 - mode_w - 4.0 - (if a.update.version.is_some() { 140.0 } else { 0.0 }) - (if a.three_d.enabled { 120.0 } else { 0.0 }) - brand - 4.0 - 48.0
     v.row("crumbs", ui.Box { w: .Fixed(w), h: .Fixed(CRUMBS_H), gap: 4.0, align: .Center, pad: ui.Insets { left, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
         wordmark(a, mut v, brand, if short { 23.0 } else { 32.0 }, if short { 7.0 } else { 1.0 })
-        if a.context.dev { dev_badge(mut v) }
+        name_badge(mut v, if a.context.dev { "DEV" } else { "PLUS" })
         trail(a, mut v, room)
         if a.three_d.enabled {
             small_button(mut v, "flat", "Flat", 52.0, 26.0, !a.three_d.is_open(), .ThreeD(.Show(false)))
@@ -47,10 +47,11 @@ priv fn wordmark(a: App, mut v: ui.View<Msg>, w: f32, size: f32, text_y: f32) {
     }
 }
 
-priv fn dev_badge(mut v: ui.View<Msg>) {
-    v.stack("dev", ui.Box.fixed(40.0, 19.0)) { mut v =>
-        let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(0.0, 0.0, 36.0, 19.0), radius: 5.0, fill: ink(0xd9b15c, 1.0) })
-        let _ = v.paint_text("DEV", ui.PaintText { at: ui.Rect.new(0.0, 2.0, 36.0, 15.0), color: ink(BG, 1.0), font: ui.Font.aligned(11.0, ui.FACE_SEMIBOLD, .Center) })
+/// Tells this app from the original Shinku.
+priv fn name_badge(mut v: ui.View<Msg>, text: str) {
+    v.stack("badge", ui.Box.fixed(44.0, 19.0)) { mut v =>
+        let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(0.0, 0.0, 40.0, 19.0), radius: 5.0, fill: ink(FRESH, 1.0) })
+        let _ = v.paint_text(text, ui.PaintText { at: ui.Rect.new(0.0, 2.0, 40.0, 15.0), color: ink(BONE, 1.0), font: ui.Font.aligned(11.0, ui.FACE_SEMIBOLD, .Center) })
     }
 }
 

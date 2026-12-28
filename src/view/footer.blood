@@ -75,7 +75,8 @@ priv fn status(a: App, mut v: ui.View<Msg>, w: f32) {
         let name = if sleeping == 1 { a.disk.stopped_distros[0].clone() } else { "WSL" }
         small_button(mut v, "wake", "Start $name and read its files", 230.0, 26.0, false, .Scan(.WakeWsl))
     }
-    let room = w - v.measure_text(s.right, ui.Font.sized(12.0, ui.FACE_REGULAR)) - 25.0 - (if sleeping > 0 { 240.0 } else { 0.0 })
+    let open_w: f32 = if std.os.linux() && !a.reading() { 100.0 } else { 0.0 }
+    let room = w - open_w - v.measure_text(s.right, ui.Font.sized(12.0, ui.FACE_REGULAR)) - 25.0 - (if sleeping > 0 { 240.0 } else { 0.0 })
     if s.link {
         let style = v.style(ui.Style {
             font: ui.Font.sized(12.0, ui.FACE_REGULAR), color: .Some(ink(BONE, 0.82)), hover_color: .Some(ink(BONE, 1.0))
@@ -90,4 +91,6 @@ priv fn status(a: App, mut v: ui.View<Msg>, w: f32) {
     }
     v.space()
     say(mut v, "what", s.right, 12.0, ui.FACE_MEDIUM, 0.86)
+    // The folder on the map, or the picked one.
+    if open_w > 0.0 { small_button(mut v, "openHere", "Open folder", 90.0, 26.0, false, .Folder(.Open)) }
 }

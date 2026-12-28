@@ -2,152 +2,82 @@
 
 <img src="assets/shinku.png" width="96" alt="">
 
-# Shinku 真紅
+# Shinku Plus
 
-**Your disk is full. Shinku shows you what can go.**
+**See what fills your disk, and clean up what can go.**
 
-A fast, native disk usage analyzer and cleaner for Windows, macOS, Linux and WSL. Marks in red what your tools and apps can build or download again.
+A small, native disk map and cleaner for Linux, written in [Blood](https://github.com/anomalyco/blood).<br>
+It is [Shinku](https://github.com/handcut-sh/shinku) by Handcut, with three more pages: System, Duplicates and Leftovers.
 
-[![Latest release](https://img.shields.io/github/v/release/handcut-sh/shinku?color=b81128&label=release)](https://github.com/handcut-sh/shinku/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/handcut-sh/shinku/total?color=6b5a58&label=downloads)](https://github.com/handcut-sh/shinku/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/handcut-sh/shinku/ci.yml?branch=master&label=tests)](https://github.com/handcut-sh/shinku/actions/workflows/ci.yml)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6b5a58)](#install)
-[![MIT license](https://img.shields.io/github/license/handcut-sh/shinku?color=6b5a58)](LICENSE)
-
-[**Website**](https://handcut-sh.github.io/shinku/) · [**Download for Windows, macOS and Linux**](https://github.com/handcut-sh/shinku/releases/latest) · [What it finds](#what-it-finds) · [Is it safe?](#is-it-safe) · [Install](#install)
-
-![Shinku showing the user folder of a made-up person: most of it is red](docs/shinku.png)
+![Shinku Plus on a made-up home folder, with the Duplicates page open](docs/plus-duplicates.png)
 
 </div>
 
-Other disk usage analyzers tell you what is **large**. Shinku's treemap also tells you what is **replaceable**: the `target` folder of a project you left in spring, three browsers' caches, AI models you tried once, the shader cache of a game you finished. Almost everything red comes back by itself when you need it, and the rest is leftovers: old logs, installers and temporary files.
+> This is an unofficial version, not made or supported by Handcut. It installs beside the original Shinku and does not replace it.
 
-*Shinku* (真紅) is Japanese for deep crimson. It sounds almost like *shinkū* (真空), vacuum.
+## What it does
 
-## Why Shinku
-
-- **It knows your apps.** More than 300 known folders in 26 categories, from `node_modules` and Rust builds to Chrome, Steam, Spotify, Unreal Engine and NVIDIA drivers.
-- **It is fast.** The map draws itself while Shinku reads. On the PC it is developed on, a drive with 2 million files takes 4 to 6 seconds.
-- **It looks inside WSL.** Windows sees one huge `ext4.vhdx`. Shinku shows the Linux folders in it.
-- **It tells you what happens next.** Each folder says what brings it back: `npm install`, the next build, or a new download.
-- **It is careful.** Profiles, saved games, messages and logins are not red. Shinku only looks, until you turn on delete mode.
-- **It is really native.** One small app without Electron, written in [Blood](https://github.com/anomalyco/blood) and drawn with Direct3D 12, Metal or Vulkan.
-
-## What it finds
-
-| Category | Examples |
+| Page | What it finds |
 |---|---|
-| Builds | Rust target folders under any name, `.next`, `.turbo`, .NET, Gradle, Maven, CMake, Flutter, Swift, Elixir, Zig |
-| Dependencies | `node_modules`, Python environments, and the downloads of npm, pnpm, Bun, uv, pip, Cargo, NuGet, Homebrew, apt and others |
-| AI models | Hugging Face, Ollama, LM Studio, llama.cpp |
-| Browsers | Chrome, Edge, Firefox, Brave, Opera, Vivaldi, Safari, Arc, Zen |
-| Editors and IDEs | VS Code and its forks, JetBrains, Visual Studio, Android Studio |
-| Game launchers | Steam, Epic Games, Ubisoft Connect, EA app, GOG Galaxy, Minecraft |
-| Game engines | Unreal Engine, Unity and Godot data that the engine builds again |
-| Shader caches | DirectX, NVIDIA, AMD, Intel, Mesa, Steam |
-| Offline media | Songs that Spotify can download again |
-| App caches | Discord, Slack, Teams, Telegram, Adobe, DaVinci Resolve, Plex and every other Electron app |
-| Unknown caches | Folders in `.cache` that Shinku does not know. Look inside before you delete one |
-| Installers and updates | Installers that updaters keep, NVIDIA drivers, Windows Update, `Windows.old` |
-| Logs and crash reports | Crash dumps, app logs, the system journal |
-| Temporary files | Folders in the temporary folders that nobody changed for a week |
-| Trash | The Recycle Bin and the trash of macOS and Linux |
-| Git worktrees | Linked worktrees, with local changes and pull request state |
+| **Cleanup** | The original Shinku: caches, builds and downloads that your apps can make again. Apps that are open are skipped |
+| **System** | Old kernels (keeps the one in use and one spare), unused packages, package downloads, old Flatpak versions and system logs older than a week. Uses `apt` or `pacman` |
+| **Duplicates** | Identical files over 1 MB in your visible folders. The oldest copy always stays |
+| **Leftovers** | Folders of apps that seem to be gone, and settings of removed packages. Only a guess, so look inside first |
 
-![The Browsers category, grouped by app: Chrome, Firefox and Edge](docs/browsers.png)
+**Show** opens the place of a file in your file manager, **Copy** copies its path and **Open folder** opens the folder on the map. Ctrl+1 to Ctrl+4 change the page.
 
-Select a category such as **Browsers** or **App caches** to see it grouped by app, and pick an app to show only its folders. You can also search by path, category or app, and filter by size and by how long nobody changed a folder.
-
-**An app is missing?** Add one line to the table in [`known.blood`](src/rules/known.blood), or [suggest it in an issue](https://github.com/handcut-sh/shinku/issues/new?template=new-app.yml) with the path of its cache.
-
-## How to use it
-
-1. Start Shinku. It reads your user folder on Windows, and the whole disk elsewhere. Drop another folder or drive on `Shinku.exe` to read that.
-2. Look for the big red tiles, or select a category on the right. **Matches only** redraws the map with just those folders.
-3. Pick a folder to see what it is, when it last changed and what brings it back.
-4. **Show in File Explorer** takes you there. **Open** (Ctrl+O) and **Copy Path** (Ctrl+Shift+C) work too.
-5. To remove a folder, press **Remove…** on its card, or **Delete mode** at the top, and choose between the Recycle Bin and deleting for good. To remove several at once, check them in the list or press **Select all**, add or take out more with a click on the map, and **Review** them.
-
-**Worktrees** lists linked Git worktrees, with their local changes and the state of their pull request, so you can find the ones that are done.
-
-## Is it safe?
-
-- **Shinku only looks, until you say otherwise.** Delete mode is off each time it starts, and its page says what each choice does. The whole window turns red while it is on.
-- **Folders go to the Recycle Bin or the Trash**, where you can restore them. If a folder does not fit there, Shinku leaves it alone. Folders in WSL have no Recycle Bin, so Shinku removes them only when you chose to delete for good.
-- **Deleting for good is a separate choice** with its own warning and a second confirmation for each step. You cannot undo it.
-- **System and personal folders stay, always.** Shinku refuses drives and their top folders, Windows, Program Files, `/usr`, `/etc` and the like, your home and the folders right in it, `.ssh`, `.git`, and itself. It checks that when it shows the button and again right before it acts. On Windows it also asks the system where those folders really are.
-- **It removes what you saw, or nothing.** If the folder was replaced or moved since the scan, or is reached through a link, Shinku stops. It never follows links, and it leaves folders with online-only files alone.
-- **It lists what an app makes or downloads again by itself.** It leaves out profiles, saved games, messages, login data and offline databases, and the local history of JetBrains IDEs. Temporary folders count only when nobody changed them for a week.
-- **It says when it is not sure.** Folders in `.cache` that it does not know are in their own category, **Unknown caches**.
-- **Your files stay yours.** Shinku has no account and no telemetry. It only asks GitHub for a newer release, and for a pull request when you click that button.
-
-Shinku recognizes folders by their names and the files next to them, so check a folder before you remove it.
-
-Sizes are the space used on disk: a hard-linked file counts once, and sparse or compressed files count what they occupy. On network shares, a total can still be larger than the space you get back. When some folders could not be read, click the notice at the bottom to list them.
-
-## Inside WSL
-
-Windows sees the disk of a WSL distribution as one large `ext4.vhdx` file. Shinku opens it: the map shows the Linux folders in it, with their builds and caches in red. To do that, Shinku runs a small scanner in the distribution as your user, and leaves nothing behind. It does not start a distribution that is not running, unless you click the button for it at the bottom.
-
-A `.vhdx` file does not shrink when you delete files in it. **Rest of ext4.vhdx** is the space that it takes and does not use. To give that space back to Windows, stop WSL with `wsl --shutdown` and compact the file, for example with `diskpart` (`select vdisk file=...`, then `compact vdisk`).
+![The System page](docs/plus-system.png)
 
 ## Install
 
-Get the package for your system from the [latest release](https://github.com/handcut-sh/shinku/releases/latest):
+You need an x86-64 processor with AVX2 (Intel Haswell, AMD Zen or newer, and some older AMD chips), Wayland or X11, and a Vulkan driver.
 
-| System | Install | Run without installing |
-|---|---|---|
-| Windows 10 or 11, x64 | `Shinku-<version>-windows-x64-setup.exe` | `Shinku-<version>-windows-x64-portable.zip` |
-| macOS 15 or later, Apple silicon | `Shinku-<version>-macos-arm64.dmg` | |
-| Linux, x86-64 | `shinku_<version>_amd64.deb` | `Shinku-<version>-linux-x86_64.AppImage` |
-
-`SHA256SUMS` in the same release has the hash of every file.
-
-Or install via a package manager:
+**Linux Mint 22, Ubuntu 24.04, Debian 13 or newer:** download the [.deb](downloads/shinku-plus_0.3.3+plus1_amd64.deb), then
 
 ```sh
-# macOS (Homebrew)
-brew install --cask handcut-sh/tap/shinku
-
-# Windows (Scoop)
-scoop bucket add handcut https://github.com/handcut-sh/scoop-bucket
-scoop install handcut/shinku
+sudo apt install ./shinku-plus_0.3.3+plus1_amd64.deb
 ```
 
-- **Windows:** the installer needs no administrator. The files are not signed, so SmartScreen can ask before the first start.
-- **macOS:** drag Shinku to Applications. It is not notarized, so macOS blocks the first start: open **System Settings > Privacy & Security** and select **Open Anyway**.
-- **Linux:** you need Wayland or X11, a Vulkan driver, and Ubuntu 24.04, Debian 13 or something as new. Install the package with `sudo apt install ./shinku_*_amd64.deb`, or make the AppImage executable and run it.
-
-On Windows and Linux, the processor must support x86-64-v3 (Intel Haswell, AMD Zen or newer).
-
-### Updates
-
-Shinku asks GitHub for a newer release when it starts and every 12 hours. When there is one, **Update to** appears at the top. It downloads the new version, checks it against `SHA256SUMS` and puts it in place of the old one. **Restart to update** then starts it on the same folder. Nothing is downloaded before you click.
-
-The `.deb` belongs to the package manager, so there the button opens the release page. It does the same when Shinku cannot write to its own folder.
-
-### Command line
+**Arch and systems based on it:** download the [package](downloads/shinku-plus-0.3.3.plus1-1-x86_64.pkg.tar.zst), then
 
 ```sh
-shinku                    # your user folder on Windows, the whole disk elsewhere
-shinku ~/projects         # one folder
-shinku / --time           # print a summary, without a window
-shinku / --json           # print every cleanup item as JSON
-shinku --version          # print the version
+sudo pacman -U ./shinku-plus-0.3.3.plus1-1-x86_64.pkg.tar.zst
 ```
 
-On Windows, use `Shinku.exe` with paths like `"D:\Projects"`. You can also drop a folder on it.
+[`SHA256SUMS`](downloads/SHA256SUMS) has the hashes. There are no automatic updates.
 
-## Contribute
+The System page needs `pkexec` and a running polkit agent to ask for your password. Most desktops have one; on a plain window manager such as Hyprland you may have to start one.
 
-New apps for the table, bug reports and ideas are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) to build and test Shinku, or join [Discussions](https://github.com/handcut-sh/shinku/discussions) for questions and feedback.
+## Is it safe?
 
-If Shinku found you some space, a star helps others find it.
+- It only looks, until you turn on **Delete mode**. That is off each time it starts, and nothing on the new pages is ticked for you.
+- Duplicates and leftover folders go to the Trash. Each duplicate is compared with the copy that stays once more, right before it goes.
+- **System cleaning and removing old package settings cannot be undone.** A review lists what goes first. With `apt`, it stops if that would change any other package.
+- Check what you remove, and keep backups. There is no warranty.
 
-## More from Handcut
+**How far it is tested:** the pages were clicked through on a made-up home folder, with a stand-in for `apt` and with the real `pacman` in a separate copy of Arch. Clearing logs and old Flatpak versions has not been tried on a real system yet. One of the 191 tests, about Git worktrees, fails on the PC it was built on, and does so in the original as well.
 
-- [**Tenon**](https://github.com/handcut-sh/tenon) — Fast, GPU-accelerated Git client for Windows, WSL, macOS and Linux.
+## Command line
 
-## License
+```sh
+shinku-plus                          # your whole disk
+shinku-plus ~                        # one folder
+shinku-plus ~ --find duplicates      # print what a page finds: system, duplicates or leftovers
+```
 
-[MIT](LICENSE)
+`--find` only prints and removes nothing.
+
+## Build
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for what you need. Then:
+
+```sh
+BLOOD_CC=$(tools/build/headless-cc.sh desktop) blood build shinku.main --release -o shinku-plus
+packaging/plus.sh shinku-plus LICENSES    # a folder with the licenses of what is linked in
+```
+
+The new pages are in `src/extras`, `src/app/extras.blood` and `src/view/extras.blood`, with tests in `tests/extras_tests.blood`.
+
+## Credits and license
+
+The map, the look and the cleanup rules are the work of [Handcut](https://github.com/handcut-sh/shinku). The new pages were written with Claude Code. [MIT](LICENSE), like the original.

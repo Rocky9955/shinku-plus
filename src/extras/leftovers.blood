@@ -1,0 +1,178 @@
+/// Folders that look like they belong to apps which are gone. A guess, so it only suggests: an entry
+/// needs a name that nothing on this PC answers to, and nothing in it may be recent.
+namespace shinku
+
+priv const UNTOUCHED_DAYS: u64 = 30
+
+/// Smaller ones are not worth a question.
+priv const LEAST_LEFTOVER: u64 = 100_000
+
+/// Where apps keep their things, below the home folder.
+priv const APP_ROOTS: [str; 3] = [".config", ".local/share", ".cache"]
+
+/// Folders that many programs share, or that belong to the desktop.
+priv const COMMON: [str; 74] = [
+    "applications", "autostart", "backgrounds", "bash", "color", "colorschemes", "colors", "containers", "dbus1", "dconf", "desktopdirectories", "doc", "environmentd", "evolution"
+    "event sound cache", "eventsoundcache", "flatpak", "fontconfig", "fonts", "goa10", "gnome", "gnupg", "gstreamer10", "gtk20", "gtk30", "gtk40", "gvfs", "gvfsmetadata", "hypr", "icons", "ibus", "icccache", "info"
+    "kde", "kdeglobals", "keyrings", "krita", "kwalletd", "kxmlgui5", "locale", "man", "menus", "mesa", "mime", "nautilus", "nemo", "pki", "pulse", "pipewire", "qt5ct", "qt6ct", "recentlyused", "sddm", "session"
+    "secrets", "sounds", "state", "systemd", "templates", "themes", "thumbnails", "trash", "user", "userdirs", "vim", "vulkan", "wayland", "wireplumber", "xdg", "xdgdesktopportal", "xfce4", "xorg", "zsh", "waybar"
+]
+
+fn common_folder(key: str) -> bool {
+    for c in COMMON { if key == simple_name(c) { return true } }
+    key.starts_with("gtk") || key.starts_with("qt") || key.starts_with("xdg") || key.starts_with("kde") || key.starts_with("gnome") || key.starts_with("dusky") || key == "csbackgrounds" || key == "csthemes"
+}
+
+/// The names that everything installed answers to.
+fn installed_names(home: str, running: Running) -> std.Set<str> needs { std.sys.Process, std.sys.Fs } {
+    let words: std.Set<str> = std.Set.new()
+    let list = if has_pacman() { told("/usr/bin/pacman", ["-Qq"]) } else if has_apt() { told("/usr/bin/dpkg-query", ["-W", "-f=$${db:Status-Abbrev} $${Package}\n"]) } else { "" }
+    for row in list.split("\n") {
+        let parts = row.split(" ")
+        // `ii  name` on Debian; only the name on Arch.
+        if parts.len() > 1 && !parts[0].starts_with("i") { continue }
+        add_word(mut words, parts[parts.len() - 1])
+    }
+    for folder in ["/usr/bin", "/usr/local/bin", "/usr/games", "/snap/bin", "/opt", "/usr/share", "/usr/lib", "/usr/local/share", "$home/.local/bin", "$home/bin", "$home/.cargo/bin", "$home/go/bin", "$home/Applications", "$home/AppImages", "$home/.tarball-installations", "$home/.local/opt", "/var/lib/flatpak/app", "$home/.local/share/flatpak/app"] {
+        for e in names_in(folder) { add_word(mut words, e.name) }
+    }
+    for folder in [home.clone(), "$home/Downloads", "$home/Desktop"] {
+        for e in names_in(folder) { if std.text.ascii_lower_str(e.name).ends_with(".appimage") { add_word(mut words, e.name) } }
+    }
+    for folder in ["/usr/share/applications", "/usr/local/share/applications", "$home/.local/share/applications", "/var/lib/flatpak/exports/share/applications", "$home/.local/share/flatpak/exports/share/applications", "/var/lib/snapd/desktop/applications"] {
+        for e in names_in(folder) { if e.name.ends_with(".desktop") { add_launcher(mut words, "$folder/${e.name}", e.name) } }
+    }
+    for name in running.names { words.insert(name.clone()) }
+    words
+}
+
+priv fn add_word(mut words: std.Set<str>, raw: str) {
+    let whole = simple_name(raw)
+    if whole.len() >= 3 { words.insert(move whole) }
+    // The last part of org.example.App, and the first of App-1.2-x86_64.AppImage.
+    let dots = raw.split(".")
+    if dots.len() > 2 { let last = simple_name(dots[dots.len() - 1]); if last.len() >= 4 { words.insert(move last) } }
+    let first = simple_name(raw.split("-")[0].split("_")[0])
+    if first.len() >= 4 { let _ = words.insert(move first) }
+}
+
+/// What a launcher calls its app: its file, its name, its window and its program.
+priv fn add_launcher(mut words: std.Set<str>, path: str, file: str) needs { std.sys.Fs } {
+    add_word(mut words, file[0..file.len() - 8])
+    let text = try { std.sys.Fs.read_text(path)? } catch { std.sys.IoError { .. } | std.Malformed { .. } => return }
+    for line in text.split("\n") {
+        if line.starts_with("Name=") { add_word(mut words, line[5..line.len()]) }
+        else if line.starts_with("StartupWMClass=") { add_word(mut words, line[15..line.len()]) }
+        else if line.starts_with("Exec=") || line.starts_with("TryExec=") {
+            for word in line.split("=")[1].split(" ") { if word != "" { add_word(mut words, std.path.file_name(word) ?? word) } }
+        }
+    }
+}
+
+/// Whether something installed answers to a folder's name. In doubt it does.
+fn answered(folder: str, words: std.Set<str>) -> bool {
+    let key = simple_name(folder)
+    if key.len() < 4 || words.contains_str(key) { return true }
+    let dots = folder.split(".")
+    let last = if dots.len() > 2 { simple_name(dots[dots.len() - 1]) } else { "" }
+    if last.len() >= 4 && words.contains_str(last) { return true }
+    // The first word, as in `Name Studio`, `name-app` and `name_data`.
+    let lead = simple_name(folder.split(" ")[0].split("-")[0].split("_")[0])
+    if lead.len() >= 4 && words.contains_str(lead) { return true }
+    for w in words.items_view() {
+        if w.contains(key) || w.len() >= 5 && key.starts_with(w) || last.len() >= 5 && w.contains(last) { return true }
+    }
+    false
+}
+
+/// A folder without an owner, before it was measured.
+priv struct Orphan { key: str, name: str, path: str, sure: bool }
+
+fn find_leftovers(home: str, own: str, now: u32) -> Vec<Find> needs { std.sys.Process, std.sys.Fs } {
+    let out = leftover_folders(home, own, now)
+    if find_settings() is .Some(f) { out.push(f.copy_of()) }
+    out
+}
+
+fn leftover_folders(home: str, own: str, now: u32) -> Vec<Find> needs { std.sys.Process, std.sys.Fs } {
+    if home.len() < 2 { return [] }
+    let running = see_running(home)
+    let words = installed_names(home, running)
+    // Without a list of packages everything would look like a leftover.
+    if words.len() < 200 { return [] }
+    let found: Vec<Orphan> = []
+    for root in APP_ROOTS {
+        for e in names_in("$home/$root") {
+            let path = "$home/$root/${e.name}"
+            let key = simple_name(e.name)
+            if e.kind != .Dir || common_folder(key) || answered(e.name, words) || running.uses(path, home) { continue }
+            found.push(Orphan { key: move key, name: e.name.clone(), path: move path, sure: false })
+        }
+    }
+    let flatpaks: std.Set<str> = std.Set.new()
+    for folder in ["/var/lib/flatpak/app", "$home/.local/share/flatpak/app"] { for e in names_in(folder) { flatpaks.insert(e.name.clone()) } }
+    for e in names_in("$home/.var/app") {
+        if e.kind == .Dir && !flatpaks.contains_str(e.name) { found.push(Orphan { key: "flatpak ${e.name}", name: e.name.clone(), path: "$home/.var/app/${e.name}", sure: true }) }
+    }
+    measured(found, home, own, now)
+}
+
+/// Joins the folders of one app and leaves out what is recent, empty or protected.
+priv fn measured(found: Vec<Orphan>, home: str, own: str, now: u32) -> Vec<Find> needs { std.sys.Process, std.sys.Fs } {
+    let out: Vec<Find> = []
+    if found.is_empty() { return out }
+    let args: Vec<str> = ["-sxB1", "--time", "--time-style=+%s", "--"]
+    for o in found { args.push(o.path.clone()) }
+    let rows: std.Map<str, (u64, u64)> = std.Map.new()
+    for row in told("/usr/bin/du", args).split("\n") {
+        let parts = row.split("\t")
+        if parts.len() == 3 { rows.insert(parts[2].clone(), (std.text.parse_u64(parts[0]) ?? 0, std.text.parse_u64(parts[1]) ?? 0)) }
+    }
+    let place: std.Map<str, u64> = std.Map.new()
+    let recent: std.Set<str> = std.Set.new()
+    let days: Vec<u64> = []
+    for o in found {
+        let .Some(row) = rows.lookup_str(o.path) else { continue }
+        let (bytes, changed) = row
+        let age = now.to_u64().saturating_sub(changed) / 86400
+        if !o.sure && age < UNTOUCHED_DAYS { recent.insert(o.key.clone()); continue }
+        let .Some((spot, _)) = spot_of(o.path) else { continue }
+        if keep_reason(o.path, spot.identity, false, home, own) != "" { continue }
+        if place.lookup_str(o.key) is .Some(i) {
+            out[i].bytes += bytes
+            out[i].spots.push(spot.copy_of())
+            days[i] = std.num.min(days[i], age)
+            continue
+        }
+        place.insert(o.key.clone(), out.len())
+        days.push(age)
+        out.push(Find { kind: .Leftover, title: o.name.clone(), detail: if o.sure { "Flatpak app, removed" } else { "" }, bytes, spots: [spot.copy_of()] })
+    }
+    for i in 0..out.len() {
+        if out[i].detail == "" { out[i].detail = "Last change ${age_text(days[i])}" }
+    }
+    // One folder in use speaks for the others of the same app.
+    out.retain(|f| f.bytes >= LEAST_LEFTOVER && !recent.contains_str(simple_name(f.title)))
+    out.sort_by(|a, b| b.bytes.cmp(a.bytes).then(a.title.cmp(b.title)))
+    out
+}
+
+fn clean_leftovers(asked: Vec<Find>, home: str, own: str, now: u32) -> Outcome needs { std.sys.Process, std.sys.Fs, std.os.Libc, Folder, Remover } {
+    let settings: Vec<Find> = []
+    let o = Outcome {}
+    for f in asked {
+        if f.kind == .Settings { settings.push(f.copy_of()); continue }
+        if f.kind != .Leftover { continue }
+        let left = f.spots.len()
+        for s in f.spots {
+            let problem = remove_folder(s.path, s.identity, false, home, own)
+            if problem == "" { left -= 1 } else { o.problem = move problem }
+        }
+        if left == 0 { o.bytes += f.bytes; o.count += 1 }
+    }
+    if settings.is_empty() { return o }
+    let done = clean_system(settings, now)
+    o.count += done.count
+    if done.problem != "" { o.problem = done.problem.clone() }
+    o
+}

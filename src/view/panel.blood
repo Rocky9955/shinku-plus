@@ -30,12 +30,12 @@ priv fn panel_body(a: App, mut v: ui.View<Msg>, w: f32) {
 
 priv fn browse_panel(a: App, mut v: ui.View<Msg>, w: f32) {
     let worktrees = a.list.filters.worktrees
-    v.row("source", ui.Box { w: .Fixed(w), h: .Fixed(28.0), gap: 5.0 }) { mut v =>
-        let half = (w - 5.0) / 2.0
-        small_button(mut v, "cleanup", "Cleanup", half, 28.0, !worktrees, .List(.Worktrees(false)))
-        small_button(mut v, "trees", "Worktrees  ${a.disk.worktrees.len()}", half, 28.0, worktrees, .List(.Worktrees(true)))
+    if has_extras() {
+        tabs_row(a, mut v, w)
+        gap(mut v, "tabsGap", 10.0)
+        if a.extras.tab != .Cleanup { extras_panel(a, mut v, w); return }
     }
-    gap(mut v, "sourceGap", 10.0)
+    if !has_extras() || worktrees || a.disk.worktrees.len() > 0 { sources(a, mut v, w) }
     size_filter(a, mut v, w)
     age_filter(a, mut v, w)
     // What follows sits at the bottom and is as high as its texts need. This takes the rest, and
@@ -55,6 +55,17 @@ priv fn browse_panel(a: App, mut v: ui.View<Msg>, w: f32) {
     }
 }
 
+/// Caches and builds, or worktrees.
+priv fn sources(a: App, mut v: ui.View<Msg>, w: f32) {
+    let worktrees = a.list.filters.worktrees
+    v.row("source", ui.Box { w: .Fixed(w), h: .Fixed(28.0), gap: 5.0 }) { mut v =>
+        let half = (w - 5.0) / 2.0
+        small_button(mut v, "cleanup", if has_extras() { "Caches and builds" } else { "Cleanup" }, half, 28.0, !worktrees, .List(.Worktrees(false)))
+        small_button(mut v, "trees", "Worktrees  ${a.disk.worktrees.len()}", half, 28.0, worktrees, .List(.Worktrees(true)))
+    }
+    gap(mut v, "sourceGap", 10.0)
+}
+
 /// How much is under review, with the drop that shows its share of this folder.
 priv fn summary(a: App, mut v: ui.View<Msg>, w: f32) {
     let drop: f32 = if a.window.h < 720.0 { 69.0 } else { 88.0 }
@@ -68,7 +79,7 @@ priv fn totals(a: App, mut v: ui.View<Msg>) {
     let count = a.list.results.len()
     let noun = if a.list.filters.worktrees { "worktree" } else { "folder" }
     let plural = if count == 1 { "" } else { "s" }
-    let lead = if a.reading() { "Reading ${count_text(a.disk.files)} files" } else { "${count_text(count)} $noun$plural to review" }
+    let lead = if a.reading() { "Reading ${count_text(a.disk.files)} files" } else if a.extras.tab != .Cleanup { page_lead(a) } else { "${count_text(count)} $noun$plural to review" }
     say(mut v, "lead", lead, 13.0, ui.FACE_MEDIUM, 0.72)
     let size: f32 = if a.looks.total >= 1.0e11 { 36.0 } else { 41.0 }
     let style = v.style(ui.Style { font: ui.Font.sized(size, SERIF), color: .Some(ink(mood(a, BONE, 0xffb9ae, 0xff6f63), 1.0)) })

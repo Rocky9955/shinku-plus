@@ -43,9 +43,9 @@ priv fn record(root: str) -> Vec<Arrival> needs { std.tasks.Tasks, std.os.Libc, 
 
 /// Writes frames of the app to the output, as raw BGRA. No job is ever handed out, so nothing on the
 /// disk can change.
-pub fn run(move app: shinku.App, args: [str]) -> u8 needs { ui.WindowHost, shinku.Skin, std.sys.Stdio, std.os.Libc, shinku.Folder, std.sys.Process, std.tasks.Tasks } {
+pub fn run(move app: shinku.App, args: [str]) -> u8 needs { ui.WindowHost, shinku.Skin, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.os.Libc, shinku.Folder, std.sys.Process, std.tasks.Tasks } {
     if args.len() < 2 {
-        std.sys.Stdio.eprintln("usage: shinku ROOT --render FROM TO [SPEED [EVERY]]")
+        std.sys.Stdio.eprintln("usage: shinku ROOT --render FROM TO [SPEED [EVERY [PAGE]]]")
         return 2
     }
     let cut = cut_of(args)
@@ -63,7 +63,21 @@ pub fn run(move app: shinku.App, args: [str]) -> u8 needs { ui.WindowHost, shink
     let scene = ui.Scene.open<shinku.Msg>(2048, WIDTH, HEIGHT)
     app.resize(WIDTH, HEIGHT)
     app.act(.Scan(.Rescan))
+    if args.len() > 4 { show_page(mut app, args[4]) }
     play(mut app, mut sh, mut scene, move arrivals, cut)
+}
+
+/// Opens a page of the panel with what is there now, its first two entries checked and one open.
+priv fn show_page(mut app: shinku.App, name: str) needs { std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    let review = name.ends_with("-review")
+    let .Some(tab) = shinku.page_named(if review { name[0..name.len() - 7].clone() } else { name.clone() }) else { return }
+    app.removal.mode = .Bin
+    app.act(.Extra(.Show(tab)))
+    app.take(.Found { tab, finds: shinku.find_for(tab, app.removal.home, app.removal.own, shinku.seconds_now(), { => false }) })
+    app.act(.Extra(.Toggle(0)))
+    app.act(.Extra(.Toggle(1)))
+    app.act(.Extra(.Expand(0)))
+    if review { app.act(.Extra(.Review)) }
 }
 
 priv fn play(mut app: shinku.App, mut sh: ui.Window, mut scene: ui.Scene<shinku.Msg>, move arrivals: Vec<Arrival>, cut: Cut) -> u8 needs { ui.WindowHost, std.sys.Stdio } {

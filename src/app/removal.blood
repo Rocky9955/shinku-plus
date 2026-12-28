@@ -67,7 +67,10 @@ fn bin_name() -> str { if std.os.target_os() == 2 { "Recycle Bin" } else { "Tras
 fn App.can_remove(a: App, node: u32) -> bool { a.removal.mode != .Off && a.disk.can_remove(node) && a.kept(node) == "" }
 
 /// Why the folder must stay, or nothing.
-fn App.kept(a: App, node: u32) -> str { keep_reason(a.disk.path(node), a.disk.identity(node), a.removal.mode == .Forever, a.removal.home, a.removal.own) }
+fn App.kept(a: App, node: u32) -> str {
+    if a.is_open(node) { return OPEN_NOW }
+    keep_reason(a.disk.path(node), a.disk.identity(node), a.removal.mode == .Forever, a.removal.home, a.removal.own)
+}
 
 /// The rules for what may be removed. Delete mode and the reasons to keep a folder come on top.
 fn Disk.can_remove(d: Disk, node: u32) -> bool {
@@ -110,6 +113,6 @@ priv fn App.allow(mut a: App, to: DeleteMode) {
 
 /// Whether the folder could go in another mode: delete mode is off, or WSL has no Recycle Bin.
 fn App.needs_other_mode(a: App, node: u32) -> bool {
-    if a.removal.mode == .Forever || !a.disk.can_remove(node) || a.can_remove(node) { return false }
+    if a.removal.mode == .Forever || !a.disk.can_remove(node) || a.is_open(node) || a.can_remove(node) { return false }
     keep_reason(a.disk.path(node), a.disk.identity(node), true, a.removal.home, a.removal.own) == ""
 }

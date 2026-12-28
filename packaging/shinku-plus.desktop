@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Shinku Plus
+Comment=Disk map with cleanup, duplicates and leftovers
+Exec=shinku-plus
+Icon=shinku-plus
+Terminal=false
+Categories=System;Filesystem;
+Keywords=disk;space;usage;cleanup;cache;duplicates;leftovers;storage;

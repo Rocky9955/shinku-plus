@@ -1,0 +1,85 @@
+/// What the System, Duplicates and Leftovers pages list, and what each entry stands for.
+namespace shinku
+
+/// The pages of the panel.
+@derive(Copy, Eq) pub enum Tab { Cleanup, System, Duplicates, Leftovers }
+
+const TABS: [Tab; 4] = [.Cleanup, .System, .Duplicates, .Leftovers]
+
+fn Tab.ix(t: Tab) -> u64 {
+    match t { .Cleanup => 0, .System => 1, .Duplicates => 2, .Leftovers => 3 }
+}
+
+fn Tab.label(t: Tab) -> str {
+    match t { .Cleanup => "Cleanup", .System => "System", .Duplicates => "Duplicates", .Leftovers => "Leftovers" }
+}
+
+/// What an entry is, and so the one way in which it can go.
+@derive(Copy, Eq) pub enum FindKind { Kernels, Unused, Downloads, Flatpak, Logs, Settings, Copies, Leftover }
+
+/// Belongs to the system, so the user's password is needed. The others go to the Trash.
+fn FindKind.of_system(k: FindKind) -> bool { !(k is .Copies || k is .Leftover) }
+
+/// A file or folder of the user, as it was when it was found.
+pub struct Spot { path: str, identity: FolderId }
+
+pub struct Find {
+    kind: FindKind
+    title: str
+    detail: str
+    /// What goes when this is cleaned.
+    bytes: u64 = 0
+    /// Packages or package files.
+    names: Vec<str> = []
+    /// Files or folders. Of identical files the first one stays.
+    spots: Vec<Spot> = []
+    checked: bool = false
+}
+
+fn Spot.copy_of(s: Spot) -> Spot { Spot { path: s.path.clone(), identity: s.identity } }
+
+fn Find.copy_of(f: Find) -> Find {
+    let spots: Vec<Spot> = []
+    for s in f.spots { spots.push(s.copy_of()) }
+    Find { kind: f.kind, title: f.title.clone(), detail: f.detail.clone(), bytes: f.bytes, names: f.names.clone(), spots: move spots, checked: f.checked }
+}
+
+/// Letters and digits only, in lower case, so that `VS-Code` and `vscode` are one name.
+fn simple_name(text: str) -> str {
+    let lower = std.text.lower(text)
+    let out = ""
+    let from: u64 = 0
+    for i in 0..lower.len() {
+        let c = lower.byte(i)
+        if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c >= 128 { continue }
+        if i > from { out.push(lower[from..i]) }
+        from = i + 1
+    }
+    if lower.len() > from { out.push(lower[from..lower.len()]) }
+    move out
+}
+
+/// The output of a program in plain English, or nothing when it is missing or fails.
+fn told(program: str, args: Vec<str>) -> str needs { std.sys.Process } {
+    let cmd = std.sys.command("/usr/bin/env")
+    std.sys.arg(mut cmd, "LC_ALL=C")
+    std.sys.arg(mut cmd, program)
+    for a in args { std.sys.arg(mut cmd, a) }
+    std.sys.timeout(mut cmd, 120_000_000_000)
+    output(cmd) ?? ""
+}
+
+fn there(path: str) -> bool needs { std.sys.Fs } { std.sys.Fs.exists(path) ?? false }
+
+/// The names in a folder, or none when it cannot be read.
+fn names_in(folder: str) -> Vec<std.sys.DirEntry> needs { std.sys.Fs } {
+    try { std.sys.Fs.list(folder)? } catch { std.sys.IoError { .. } => [] }
+}
+
+/// What tells that a file or folder is still the same one. Links are not followed.
+fn spot_of(path: str) -> Option<(Spot, std.sys.Stat)> needs { std.sys.Fs } {
+    let st = try { std.sys.Fs.lstat(path)? } catch { std.sys.IoError { .. } => return .None }
+    let seconds = st.modified.ns / 1_000_000_000
+    let identity = FolderId { device: st.dev, ino: st.inode, seconds: std.num.clamp(seconds, 0, 0xFFFF_FFFF).to_u32(), nanos: std.num.clamp(st.modified.ns - seconds * 1_000_000_000, 0, 999_999_999).to_u32() }
+    .Some((Spot { path: path.clone(), identity }, st))
+}

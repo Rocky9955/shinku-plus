@@ -20,6 +20,8 @@ pub fn remove_folder(path: str, identity: FolderId, forever: bool, home: str, ow
     if !same_folder(path, identity) { return MOVED }
     let odd = odd_place(path, identity)
     if odd != "" { return odd }
+    // An app may have been opened since the window looked.
+    if std.os.linux() && see_running(home).uses(path, home) { return OPEN_NOW }
     if forever { delete_path(path) } else { trash_path(path) }
 }
 

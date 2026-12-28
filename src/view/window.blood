@@ -28,6 +28,7 @@ priv fn shortcuts(mut v: ui.View<Msg>) {
         let mac = std.os.target_os() == 1
         v.key(.Char { ch: 'c' }, ui.Mods { cmd: true, opt: mac, shift: !mac }, .Folder(.CopyPath))
     }
+    if has_extras() { for t in TABS { v.key(.Char { ch: match t { .Cleanup => '1', .System => '2', .Duplicates => '3', .Leftovers => '4' } }, ui.Mods { cmd: true }, .Extra(.Show(t))) } }
     v.key(.Escape, ui.Mods {}, .Back)
     v.key(.Char { ch: 'r' }, ui.Mods { cmd: true }, .Scan(.Rescan))
 }

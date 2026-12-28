@@ -1,0 +1,370 @@
+/// What the system can do without: old kernels, unused packages, downloads, old logs. Finding needs no
+/// rights. Cleaning asks for the user's password once, and looks again first.
+namespace shinku
+
+priv const WEEK: u64 = 604_800
+
+/// Where the package managers of Debian and Arch are. Only one of them runs a system.
+fn has_apt() -> bool needs { std.sys.Fs } { there("/usr/bin/apt-get") && there("/usr/bin/dpkg-query") && !has_pacman() }
+
+fn has_pacman() -> bool needs { std.sys.Fs } { there("/usr/bin/pacman") && there("/var/lib/pacman/local") }
+
+fn find_system(now: u32) -> Vec<Find> needs { std.sys.Process, std.sys.Fs } {
+    let out: Vec<Find> = []
+    if has_apt() {
+        let sizes = apt_sizes("ii ")
+        let kernels = old_kernels(sizes)
+        let unused: Vec<str> = []
+        for name in apt_would(["autoremove"]).removed { if !kernels.contains(name) { unused.push(name.clone()) } }
+        push_packages(mut out, .Kernels, "Old Linux versions", "Keeps this one and one spare", move kernels, sizes)
+        push_packages(mut out, .Unused, "Unused packages", "Nothing needs them any more", move unused, sizes)
+        out.push(sized(.Downloads, "Package downloads", "Already installed", "/var/cache/apt/archives", |name, _| name.ends_with(".deb")))
+    }
+    if has_pacman() {
+        out.push(pacman_orphans())
+        out.push(pacman_downloads())
+    }
+    let booted = now.to_u64().saturating_sub(uptime())
+    out.push(old_flatpaks(booted))
+    out.push(old_logs(now.to_u64().saturating_sub(WEEK)))
+    out.retain(|f| f.kind == .Kernels && !f.names.is_empty() || f.kind == .Unused && !f.names.is_empty() || f.bytes >= 1_000_000)
+    out
+}
+
+/// Settings that removed Debian packages left behind.
+fn find_settings() -> Option<Find> needs { std.sys.Process, std.sys.Fs } {
+    if !has_apt() { return .None }
+    let names: Vec<str> = []
+    let sizes = apt_sizes("rc ")
+    for name in sizes.keys() { names.push(name.clone()) }
+    if names.is_empty() { return .None }
+    names.sort_by(|a, b| a.cmp(b))
+    .Some(Find { kind: .Settings, title: "Old package settings", detail: "Asks for your password", names: move names })
+}
+
+priv fn push_packages(mut out: Vec<Find>, kind: FindKind, title: str, detail: str, move names: Vec<str>, sizes: std.Map<str, u64>) {
+    names.sort_by(|a, b| a.cmp(b))
+    let bytes: u64 = 0
+    for name in names { bytes += sizes.lookup_str(name) ?? 0 }
+    out.push(Find { kind, title: title.clone(), detail: detail.clone(), bytes, names: move names })
+}
+
+/// One entry for the files of a folder that fit.
+priv fn sized(kind: FindKind, title: str, detail: str, folder: str, fits: (str, std.sys.Stat) -> bool) -> Find needs { std.sys.Fs } {
+    let f = Find { kind, title: title.clone(), detail: detail.clone() }
+    for e in names_in(folder) {
+        if e.kind != .File { continue }
+        let .Some((_, st)) = spot_of("$folder/${e.name}") else { continue }
+        if !fits(e.name, st) { continue }
+        f.bytes += st.len
+        f.names.push(e.name.clone())
+    }
+    f.names.sort_by(|a, b| a.cmp(b))
+    f
+}
+
+// Debian, Ubuntu and Mint
+
+/// Packages in this state, such as `ii ` for installed, with their sizes in bytes.
+priv fn apt_sizes(state: str) -> std.Map<str, u64> needs { std.sys.Process } {
+    let out: std.Map<str, u64> = std.Map.new()
+    for row in told("/usr/bin/dpkg-query", ["-W", "-f=$${db:Status-Abbrev}\t$${Package}\t$${Installed-Size}\n"]).split("\n") {
+        let parts = row.split("\t")
+        if parts.len() < 2 || parts[0] != state { continue }
+        let size = if parts.len() > 2 { std.text.parse_u64(parts[2]) ?? 0 } else { 0 }
+        out.insert(parts[1].clone(), size * 1024)
+    }
+    out
+}
+
+/// What apt would do, from a dry run.
+struct Plan { removed: Vec<str> = [], installed: Vec<str> = [] }
+
+fn read_plan(text: str) -> Plan {
+    let p = Plan {}
+    for line in text.split("\n") {
+        let words = line.split(" ")
+        if words.len() < 2 { continue }
+        let name = words[1].split(":")[0].clone()
+        if words[0] == "Remv" || words[0] == "Purg" { if !p.removed.contains(name) { p.removed.push(move name) } }
+        else if words[0] == "Inst" { p.installed.push(move name) }
+    }
+    p
+}
+
+priv fn apt_would(args: Vec<str>) -> Plan needs { std.sys.Process } {
+    let all: Vec<str> = ["-s"]
+    for a in args { all.push(a.clone()) }
+    read_plan(told("/usr/bin/apt-get", all))
+}
+
+priv fn old_kernels(sizes: std.Map<str, u64>) -> Vec<str> needs { std.sys.Process, std.sys.Fs } {
+    let bootable: Vec<str> = []
+    for e in names_in("/boot") {
+        if !e.name.starts_with("vmlinuz-") { continue }
+        let release = e.name[8..e.name.len()].clone()
+        if there("/boot/initrd.img-$release") { bootable.push(move release) }
+    }
+    kernel_packages(told("/usr/bin/uname", ["-r"]), bootable, sizes.keys())
+}
+
+/// The packages of all kernels except the running one and the newest other one.
+fn kernel_packages(running: str, bootable: Vec<str>, packages: Vec<str>) -> Vec<str> {
+    if !bootable.contains(running) || bootable.len() < 3 { return [] }
+    let others: Vec<str> = []
+    for r in bootable { if r != running && !others.contains(r) { others.push(r.clone()) } }
+    others.sort_by(|a, b| newer_first(a, b))
+    if others.len() < 2 { return [] }
+    let kept = [kernel_base(running), kernel_base(others[0])]
+    let out: Vec<str> = []
+    for i in 1..others.len() {
+        let base = kernel_base(others[i])
+        // One version can have several flavours.
+        if base == "" || base == kept[0] || base == kept[1] { continue }
+        for name in packages {
+            if name.starts_with("linux-") && (name.ends_with("-$base") || name.contains("-$base-")) && !out.contains(name) { out.push(name.clone()) }
+        }
+    }
+    out
+}
+
+/// `6.8.0-117` of `6.8.0-117-generic`, and `6.12.38+deb13` of `6.12.38+deb13-amd64`.
+fn kernel_base(release: str) -> str {
+    let parts = release.split("-")
+    if parts.len() < 2 { return "" }
+    let base = parts[0].clone()
+    let last = parts[1].clone()
+    if last != "" && last.byte(0) >= '0' && last.byte(0) <= '9' { base.push("-"); base.push(last) }
+    base
+}
+
+fn newer_first(a: str, b: str) -> Ordering {
+    let (x, y) = (numbers(a), numbers(b))
+    for i in 0..std.num.min(x.len(), y.len()) { if x[i] != y[i] { return y[i].cmp(x[i]) } }
+    y.len().cmp(x.len())
+}
+
+priv fn numbers(text: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let inside = false
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c < '0' || c > '9' { inside = false; continue }
+        let digit = (c - '0').to_u64()
+        if inside { let at = out.len() - 1; out[at] = std.num.min(out[at], 1_000_000_000) * 10 + digit } else { out.push(digit) }
+        inside = true
+    }
+    out
+}
+
+// Arch and what is made from it
+
+priv fn pacman_orphans() -> Find needs { std.sys.Process } {
+    let f = Find { kind: .Unused, title: "Unused packages", detail: "Nothing needs them any more" }
+    let args: Vec<str> = ["-Rs", "--print", "--print-format", "%n %s", "--"]
+    let before = args.len()
+    for name in told("/usr/bin/pacman", ["-Qdtq"]).split("\n") { if name != "" { args.push(name.clone()) } }
+    if args.len() == before { return f }
+    // pacman adds what only these packages need.
+    for row in told("/usr/bin/pacman", args).split("\n") {
+        let parts = row.split(" ")
+        if parts.len() != 2 { continue }
+        f.names.push(parts[0].clone())
+        f.bytes += std.text.parse_u64(parts[1]) ?? 0
+    }
+    f.names.sort_by(|a, b| a.cmp(b))
+    f
+}
+
+/// Where pacman keeps its downloads, when it is the usual place. Another one is left alone.
+priv const PACMAN_CACHE: str = "/var/cache/pacman/pkg"
+
+priv fn pacman_downloads() -> Find needs { std.sys.Process, std.sys.Fs } {
+    let files: Vec<(i64, str)> = []
+    let sizes: std.Map<str, u64> = std.Map.new()
+    for e in names_in(PACMAN_CACHE) {
+        if e.kind != .File { continue }
+        if spot_of("$PACMAN_CACHE/${e.name}") is .Some((_, st)) {
+            files.push((st.modified.ns, e.name.clone()))
+            sizes.insert(e.name.clone(), st.len)
+        }
+    }
+    let f = Find { kind: .Downloads, title: "Package downloads", detail: "Keeps two of each package" }
+    for name in old_downloads(move files, told("/usr/bin/pacman", ["-Q"]).split("\n")) {
+        f.bytes += sizes.lookup_str(name) ?? 0
+        f.names.push(name.clone())
+        let signature = "$name.sig"
+        if sizes.contains_str(signature) { f.names.push(move signature) }
+    }
+    f
+}
+
+/// Package files that are neither installed (`name version`) nor among the newest two of their package.
+fn old_downloads(move files: Vec<(i64, str)>, installed: Vec<str>) -> Vec<str> {
+    files.sort_by(|a, b| b.0.cmp(a.0).then(b.1.cmp(a.1)))
+    let seen: std.Map<str, u64> = std.Map.new()
+    let out: Vec<str> = []
+    for (_, name) in files {
+        let at = try { std.text.find(name, ".pkg.tar")? } catch { std.NotFound {} => continue }
+        if name.ends_with(".sig") || name.ends_with(".part") { continue }
+        // name-version-release-architecture
+        let stem = name[0..at].clone()
+        let parts = stem.split("-")
+        if parts.len() < 4 { continue }
+        let end = parts.len() - 3
+        let package = parts[0].clone()
+        for i in 1..end { package.push("-"); package.push(parts[i]) }
+        let count = (seen.lookup_str(package) ?? 0) + 1
+        seen.insert(package.clone(), count)
+        if count > 2 && !installed.contains("$package ${parts[end]}-${parts[end + 1]}") { out.push(name.clone()) }
+    }
+    out
+}
+
+// Both
+
+/// Seconds since the PC started.
+priv fn uptime() -> u64 needs { std.sys.Fs } {
+    let text = try { std.sys.Fs.read_text("/proc/uptime")? } catch { std.sys.IoError { .. } | std.Malformed { .. } => return 0 }
+    std.text.parse_u64(text.split(".")[0]) ?? 0
+}
+
+priv const FLATPAK_REMOVED: str = "/var/lib/flatpak/.removed"
+
+/// Versions that Flatpak set aside before this start of the PC, so that no app can still run from them.
+priv fn old_flatpaks(booted: u64) -> Find needs { std.sys.Process, std.sys.Fs } {
+    let f = Find { kind: .Flatpak, title: "Old Flatpak versions", detail: "Left behind by updates" }
+    let args: Vec<str> = ["-sxcB1", "--"]
+    for e in names_in(FLATPAK_REMOVED) {
+        let .Some((_, st)) = spot_of("$FLATPAK_REMOVED/${e.name}") else { continue }
+        if st.changed.ns / 1_000_000_000 >= booted.to_i64() { continue }
+        f.names.push(e.name.clone())
+        args.push("$FLATPAK_REMOVED/${e.name}")
+    }
+    if f.names.is_empty() { return f }
+    f.names.sort_by(|a, b| a.cmp(b))
+    let rows = told("/usr/bin/du", args).split("\n")
+    f.bytes = std.text.parse_u64(rows[rows.len() - 1].split("\t")[0]) ?? 0
+    f
+}
+
+/// Journals that were closed before `limit`. The one being written has no `@` in its name.
+priv fn old_logs(limit: u64) -> Find needs { std.sys.Fs } {
+    let f = Find { kind: .Logs, title: "System logs", detail: "Keeps the last week" }
+    for e in names_in("/var/log/journal") {
+        if e.kind != .Dir { continue }
+        let part = sized(.Logs, "", "", "/var/log/journal/${e.name}", |name, st| name.contains("@") && name.ends_with(".journal") && st.modified.ns / 1_000_000_000 < limit.to_i64())
+        f.bytes += part.bytes
+    }
+    f
+}
+
+// Cleaning
+
+priv const CHANGED: str = "changed since the search"
+
+/// Whether a name may stand in a command for root: nothing there can end the word it is in.
+fn safe_name(name: str) -> bool {
+    if name == "" || name.len() > 250 || name.starts_with("-") || name.starts_with(".") { return false }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        let plain = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+        if !plain && c != '.' && c != '_' && c != '+' && c != '-' && c != '@' && c != ':' && c != '~' { return false }
+    }
+    true
+}
+
+/// The commands for these entries, or nothing when a name is odd. Each one says `done` when it worked.
+fn system_script(finds: Vec<Find>, pacman: bool) -> Option<str> {
+    let script = "export LC_ALL=C DEBIAN_FRONTEND=noninteractive\n"
+    let packages = ""
+    for f in finds {
+        let words = ""
+        for name in f.names {
+            if !safe_name(name) { return .None }
+            words.push(" ")
+            if f.kind == .Flatpak { words.push("$FLATPAK_REMOVED/") }
+            if f.kind == .Downloads { words.push("$PACMAN_CACHE/") }
+            words.push(name)
+        }
+        if words == "" && f.kind != .Logs { return .None }
+        match f.kind {
+            .Kernels | .Unused if !pacman => packages.push(words)
+            .Unused => step(mut script, "/usr/bin/pacman -Rn --noconfirm --$words", "Unused")
+            .Settings => step(mut script, "/usr/bin/dpkg --purge$words", "Settings")
+            .Downloads => step(mut script, if pacman { "/bin/rm -f --$words" } else { "/usr/bin/apt-get clean" }, "Downloads")
+            .Flatpak => step(mut script, "/bin/rm -rf --one-file-system --$words", "Flatpak")
+            .Logs => step(mut script, "/usr/bin/journalctl --vacuum-time=7d", "Logs")
+            _ => return .None
+        }
+    }
+    if packages != "" { step(mut script, "/usr/bin/apt-get -o DPkg::Lock::Timeout=60 purge -y$packages", "Packages") }
+    .Some(move script)
+}
+
+priv fn step(mut script: str, command: str, name: str) { script.push("$command </dev/null >&2 && echo done $name\n") }
+
+/// Which line of the script stands for an entry.
+priv fn step_name(kind: FindKind, pacman: bool) -> str {
+    match kind {
+        .Kernels => "Packages"
+        .Unused => if pacman { "Unused" } else { "Packages" }
+        .Settings => "Settings"
+        .Downloads => "Downloads"
+        .Flatpak => "Flatpak"
+        _ => "Logs"
+    }
+}
+
+/// How a cleaning went: what is gone, and what went wrong.
+pub struct Outcome { bytes: u64 = 0, count: u64 = 0, problem: str = "" }
+
+/// Cleans entries of the system after one question for the password. All of them must be as they were.
+fn clean_system(asked: Vec<Find>, now: u32) -> Outcome needs { std.sys.Process, std.sys.Fs } {
+    let fresh = find_system(now)
+    if find_settings() is .Some(f) { fresh.push(f.copy_of()) }
+    let packages: Vec<str> = []
+    let pacman = has_pacman()
+    for f in asked {
+        let same = false
+        for g in fresh { if g.kind == f.kind && g.names == f.names { same = true } }
+        if !same { return Outcome { problem: "${f.title} $CHANGED. Look again first." } }
+        if !pacman && (f.kind == .Kernels || f.kind == .Unused) { for name in f.names { packages.push(name.clone()) } }
+    }
+    if !packages.is_empty() {
+        let args: Vec<str> = ["purge"]
+        for name in packages { args.push(name.clone()) }
+        let plan = apt_would(args)
+        if !same_names(plan.removed, packages) || !plan.installed.is_empty() { return Outcome { problem: "apt wants to change other packages too, so nothing was done." } }
+    }
+    let .Some(script) = system_script(asked, pacman) else { return Outcome { problem: "A name looks odd, so nothing was done." } }
+    if !there("/usr/bin/pkexec") { return Outcome { problem: "pkexec is missing. Install polkit to clean the system from here." } }
+    let cmd = std.sys.command("/usr/bin/pkexec")
+    for a in ["/bin/sh", "-c"] { std.sys.arg(mut cmd, a) }
+    std.sys.arg(mut cmd, script)
+    let done = try { std.sys.Process.run_status(cmd)? } catch { std.sys.IoError { .. } => return Outcome { problem: "The password window did not open." } }
+    if done.status is .Code { code } { if (code == 126 || code == 127) && !done.stdout.contains("done ") { return Outcome { problem: "No password was given, so nothing was done." } } }
+    sum_up(asked, done.stdout.split("\n"), last_line(done.stderr), pacman)
+}
+
+fn sum_up(asked: Vec<Find>, said: Vec<str>, trouble: str, pacman: bool) -> Outcome {
+    let o = Outcome {}
+    let failed = ""
+    for f in asked {
+        if said.contains("done ${step_name(f.kind, pacman)}") { o.bytes += f.bytes; o.count += 1 }
+        else if failed == "" { failed = f.title.clone() }
+    }
+    if failed != "" { o.problem = if trouble == "" { "$failed could not be cleaned." } else { "$failed: $trouble" } }
+    o
+}
+
+priv fn last_line(text: str) -> str {
+    let lines = text.trim().split("\n")
+    if lines.is_empty() { "" } else { lines[lines.len() - 1].clone() }
+}
+
+fn same_names(a: Vec<str>, b: Vec<str>) -> bool {
+    if a.len() != b.len() { return false }
+    for name in a { if !b.contains(name) { return false } }
+    true
+}

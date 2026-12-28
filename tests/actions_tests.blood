@@ -53,7 +53,7 @@ test "opening or copying takes a confirmation back" {
     // Where the system offers neither, these messages do nothing at all.
     if !has_folder_actions() { return }
     for copy in [false, true] {
-        let a = tree_app(.Bin)
+        let a = tree_app(.Forever)
         a.act(.Select(.Pick(ALPHA)))
         a.act(.Removal(.Remove))
         assert confirmation_pending(a)

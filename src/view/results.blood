@@ -92,6 +92,7 @@ priv fn entry(a: App, mut v: ui.View<Msg>, w: f32, it: Item, can: bool) {
 }
 
 priv fn entry_detail(a: App, it: Item) -> str {
+    if a.is_open(it.node) { return "Open now, so it is skipped" }
     if it.kind == .Tree {
         if a.list.reviews.get_view(it.node) is .Some(r) { return r.verdict.clone() }
     }

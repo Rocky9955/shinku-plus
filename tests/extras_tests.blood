@@ -1,0 +1,314 @@
+/// The System, Duplicates and Leftovers pages: what they offer, what they must not, and what is asked of root.
+namespace shinku
+
+priv fn find_of(kind: FindKind, names: Vec<str>, bytes: u64) -> Find {
+    Find { kind, title: "thing", detail: "", names: names.clone(), bytes }
+}
+
+// Kernels
+
+test "the running kernel and the newest other one stay" {
+    let packages: Vec<str> = [
+        "linux-image-6.8.0-100-generic", "linux-modules-6.8.0-100-generic", "linux-headers-6.8.0-100", "linux-headers-6.8.0-100-generic"
+        "linux-image-6.8.0-117-generic", "linux-image-6.8.0-124-generic", "linux-image-6.8.0-99-generic", "linux-image-generic", "linux-firmware", "linux-libc-dev"
+    ]
+    let boot: Vec<str> = ["6.8.0-99-generic", "6.8.0-124-generic", "6.8.0-100-generic", "6.8.0-117-generic"]
+    let old = kernel_packages("6.8.0-124-generic", boot, packages)
+    assert same_names(old, ["linux-image-6.8.0-100-generic", "linux-modules-6.8.0-100-generic", "linux-headers-6.8.0-100", "linux-headers-6.8.0-100-generic", "linux-image-6.8.0-99-generic"])
+    // The PC runs an old one: that one stays, and so does the newest.
+    let other = kernel_packages("6.8.0-99-generic", boot, packages)
+    assert !other.contains("linux-image-6.8.0-99-generic") && !other.contains("linux-image-6.8.0-124-generic") && other.contains("linux-image-6.8.0-117-generic")
+}
+
+test "with two kernels, or a running one that is not in /boot, nothing goes" {
+    let packages: Vec<str> = ["linux-image-6.8.0-117-generic", "linux-image-6.8.0-124-generic", "linux-image-6.8.0-100-generic"]
+    assert kernel_packages("6.8.0-124-generic", ["6.8.0-124-generic", "6.8.0-117-generic"], packages).is_empty()
+    assert kernel_packages("6.9.1-custom", ["6.8.0-124-generic", "6.8.0-117-generic", "6.8.0-100-generic"], packages).is_empty()
+    assert kernel_packages("", ["6.8.0-124-generic", "6.8.0-117-generic", "6.8.0-100-generic"], packages).is_empty()
+}
+
+test "the kernel names of Debian work, and a flavour of a kept kernel stays" {
+    let boot: Vec<str> = ["6.12.38+deb13-amd64", "6.12.41+deb13-amd64", "6.12.43+deb13-amd64", "6.12.43+deb13-rt-amd64"]
+    let packages: Vec<str> = ["linux-image-6.12.38+deb13-amd64", "linux-headers-6.12.38+deb13-common", "linux-image-6.12.41+deb13-amd64", "linux-image-6.12.43+deb13-rt-amd64", "linux-image-amd64"]
+    let old = kernel_packages("6.12.43+deb13-amd64", boot, packages)
+    assert !old.contains("linux-image-6.12.43+deb13-rt-amd64") && !old.contains("linux-image-amd64") && old.contains("linux-image-6.12.38+deb13-amd64") && old.contains("linux-headers-6.12.38+deb13-common")
+}
+
+// Packages
+
+test "a dry run of apt is read as what goes and what comes" {
+    let p = read_plan("Reading package lists...\nRemv libfoo:i386 [1.2]\nPurg libfoo:i386 [1.2]\nPurg bar [2]\nInst baz (3)\n")
+    assert same_names(p.removed, ["libfoo", "bar"]) && same_names(p.installed, ["baz"])
+}
+
+test "pacman keeps the newest two downloads and the installed version" {
+    let files: Vec<(i64, str)> = [(1, "app-1.0-1-x86_64.pkg.tar.zst"), (2, "app-1.1-1-x86_64.pkg.tar.zst"), (3, "app-1.2-1-x86_64.pkg.tar.zst"), (4, "app-1.3-1-x86_64.pkg.tar.zst"), (5, "app-1.3-1-x86_64.pkg.tar.zst.sig"), (1, "app-extra-2.0-1-any.pkg.tar.zst"), (9, "notes.txt")]
+    assert same_names(old_downloads(files.clone(), ["app 1.3-1"]), ["app-1.0-1-x86_64.pkg.tar.zst", "app-1.1-1-x86_64.pkg.tar.zst"])
+    // The user went back to an older version.
+    assert same_names(old_downloads(files.clone(), ["app 1.0-1"]), ["app-1.1-1-x86_64.pkg.tar.zst"])
+}
+
+// What root is asked to do
+
+test "only plain names reach a command for root" {
+    for good in ["linux-image-6.8.0-117-generic", "libstdc++6", "app-1:2.0~rc1-1-x86_64.pkg.tar.zst", "org.example.App-1a2B"] { assert safe_name(good) }
+    for bad in ["", "-rf", ".", "..", "a b", "a;b", "a/b", "$$(x)", "`x`", "a\nb", "a'b", "a\"b", "a*", "ä"] {
+        assert !safe_name(bad)
+        assert system_script([find_of(.Unused, ["fine", bad.clone()], 1)], true) is .None
+        assert system_script([find_of(.Flatpak, [bad.clone()], 1)], false) is .None
+    }
+}
+
+test "the commands for Debian and for Arch" {
+    let .Some(apt) = system_script([find_of(.Kernels, ["linux-a"], 5), find_of(.Unused, ["libb"], 5), find_of(.Downloads, ["x.deb"], 5), find_of(.Logs, [], 5)], false) else { assert false; return }
+    // One run of apt for all packages, so that its dry run was about the same thing.
+    assert apt.contains("apt-get -o DPkg::Lock::Timeout=60 purge -y linux-a libb </dev/null") && apt.contains("apt-get clean") && apt.contains("--vacuum-time=7d") && !apt.contains("pacman")
+    let .Some(arch) = system_script([find_of(.Unused, ["libb"], 5), find_of(.Downloads, ["x-1-1-any.pkg.tar.zst"], 5)], true) else { assert false; return }
+    assert arch.contains("pacman -Rn --noconfirm -- libb") && arch.contains("rm -f -- /var/cache/pacman/pkg/x-1-1-any.pkg.tar.zst") && !arch.contains("apt")
+    let .Some(rest) = system_script([find_of(.Flatpak, ["org.x.Y-abc"], 5), find_of(.Settings, ["old"], 0)], false) else { assert false; return }
+    assert rest.contains("rm -rf --one-file-system -- /var/lib/flatpak/.removed/org.x.Y-abc") && rest.contains("dpkg --purge old")
+}
+
+test "an entry without names, or one of the user's own files, never becomes a command" {
+    for kind in [FindKind.Kernels, .Unused, .Downloads, .Flatpak, .Settings] { assert system_script([find_of(kind, [], 1)], false) is .None }
+    for kind in [FindKind.Copies, .Leftover] { assert system_script([find_of(kind, ["x"], 1)], false) is .None }
+}
+
+test "only what the commands report as done is counted" {
+    let asked: Vec<Find> = [find_of(.Unused, ["a"], 10), find_of(.Logs, [], 7), find_of(.Downloads, ["b"], 100)]
+    let all = sum_up(asked, ["done Packages", "done Logs", "done Downloads"], "", false)
+    assert all.bytes == 117 && all.count == 3 && all.problem == ""
+    let some = sum_up(asked, ["done Logs"], "disk is full", false)
+    assert some.bytes == 7 && some.count == 1 && some.problem.contains("disk is full")
+    assert sum_up(asked, [], "", false).bytes == 0
+}
+
+// Open apps
+
+test "an app is open by its name, its files or its profile" {
+    let r = Running { names: ["zen", "zenbin", "spotify", "pipewire", "msedge", "nodejs"], files: ["/home/x/.config/microsoft-edge/Default/History", "/home/x/work/app/target/lock", "/home/x/.cache/mesa_shader_cache_db/part1"] }
+    for used in ["/home/x/.cache/zen/abc/cache2", "/home/x/.cache/spotify/Data", "/home/x/.cache/microsoft-edge/Default/Cache", "/home/x/work/app/target", "/home/x/.cache/mesa_shader_cache_db"] { assert r.uses(used, "/home/x") }
+    // `pip` is not `pipewire`, and a project named like an app is only open when its files are.
+    for free in ["/home/x/.cache/pip", "/home/x/.cache/blood", "/home/x/work/spotify/node_modules", "/home/x/work/app/target2", "/home/x/.config/obsidian/Cache"] { assert !r.uses(free, "/home/x") }
+}
+
+test "what an open app uses cannot be picked, checked or removed" {
+    let a = tree_app(.Bin)
+    a.removal.home = "/x"
+    a.act(.Select(.All))
+    assert a.selected().contains(ALPHA)
+    a.mark_open(Running { files: ["/x/work/alpha/lock"] })
+    assert !a.selected().contains(ALPHA) && a.selected().contains(BETA)
+    a.act(.Select(.Clear))
+    assert !a.can_remove(ALPHA) && a.can_remove(BETA) && a.kept(ALPHA) == OPEN_NOW && !a.needs_other_mode(ALPHA)
+    a.act(.Select(.Pick(ALPHA)))
+    a.act(.Removal(.Remove))
+    assert remove_jobs(a) == 0
+    a.mark_open(Running {})
+    a.act(.Removal(.Remove))
+    assert remove_jobs(a) == 1
+}
+
+test "a folder that an open program works in is not removed, even when the window missed it" {
+    if !std.os.linux() { return }
+    provide { std.sys.Host, std.os.Libc, Folder, Remover } {
+        let dir = std.r#test.TempDir.with_prefix("shinku")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let home = dir.path()
+        put("$home/work/app/target/file")?
+        let path = "$home/work/app/target"
+        let fd = std.sys.Fs.open("$path/file", .Read)?
+        let .Some((spot, _)) = spot_of(path) else { assert false; return }
+        assert remove_folder(path, spot.identity, true, home, "") == OPEN_NOW
+        std.sys.Fs.close_quiet(move fd)
+        assert std.sys.Fs.exists("$path/file") ?? false
+        assert remove_folder(path, spot.identity, true, home, "") == ""
+    }
+}
+
+// Duplicates
+
+priv fn put_text(path: str, text: str, minute: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? "/")?
+    let data: Vec<u8> = []
+    while data.len() < 1_200_000 { for i in 0..text.len() { data.push(text.byte(i)) } }
+    std.sys.Fs.write(path, data)?
+    assert run_tool("touch", ["-m", "-t", "2020010100$minute", path.clone()]) == ""
+}
+
+test "identical files are found once, the oldest first, and what must stay together is left out" {
+    if !std.os.linux() { return }
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("shinku")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let home = dir.path()
+        put_text("$home/Downloads/new.bin", "same words", "30")?
+        put_text("$home/Documents/old.bin", "same words", "10")?
+        put_text("$home/Pictures/mid.bin", "same words", "20")?
+        // The same size and another content.
+        put_text("$home/Pictures/other.bin", "some words", "05")?
+        // Hidden, in a project, in a Wine folder, part of a program, and a second name of one file.
+        for out in [".cache/a.bin", "project/data/a.bin", "Games/drive_c/a.bin", "Boot/EFI/a.bin", "Apps/lib.so", "Apps/lib.so.1.2"] { put_text("$home/$out", "same words", "01")? }
+        std.sys.Fs.make_dir_all("$home/project/.git")?
+        assert run_tool("ln", ["$home/Documents/old.bin", "$home/Documents/second-name.bin"]) == ""
+        assert run_tool("ln", ["-s", "$home/Documents/old.bin", "$home/link.bin"]) == ""
+        let finds = find_duplicates(home, { => false })
+        assert finds.len() == 1 && finds[0].kind == .Copies && finds[0].spots.len() == 3
+        assert finds[0].spots[0].path.starts_with("$home/Documents/") && finds[0].spots[1].path == "$home/Pictures/mid.bin" && finds[0].spots[2].path == "$home/Downloads/new.bin"
+        assert finds[0].bytes == 2_400_000
+        assert find_duplicates(home, { => true }).is_empty()
+    }
+}
+
+test "a copy that changed, or whose original changed, stays" {
+    if !std.os.linux() { return }
+    provide { std.sys.Host, std.os.Libc } {
+        for change in 0..5u64 {
+            let dir = std.r#test.TempDir.with_prefix("shinku")?
+            defer std.r#test.TempDir.close_quiet(move dir)
+            let home = dir.path()
+            let (one, two) = ("$home/a/one.bin", "$home/b/two.bin")
+            put_text(one, "same words", "10")?
+            put_text(two, "same words", "20")?
+            let finds = find_duplicates(home, { => false })
+            assert finds.len() == 1
+            match change {
+                0 => put_text(two, "new! words", "20")?
+                1 => put_text(one, "new! words", "10")?
+                2 => assert run_tool("rm", [one.clone()]) == ""
+                3 => assert run_tool("touch", [two.clone()]) == ""
+                _ => { assert run_tool("rm", [one.clone()]) == ""; assert run_tool("ln", ["-s", two.clone(), one.clone()]) == "" }
+            }
+            let o = clean_copies(finds, home)
+            assert o.count == 0 && o.bytes == 0 && o.problem != "" && (std.sys.Fs.exists(two) ?? false)
+        }
+    }
+}
+
+test "only files of the user in folders that show can go as copies" {
+    for good in ["/home/x/a.zip", "/home/x/Down loads/b.iso"] { assert own_file(good, "/home/x") }
+    for bad in ["/home/x", "/home/xy/a", "/etc/passwd", "/home/x/.ssh/key", "/home/x/a/../../y", "/home/x/a//b", "/home/x/a\nb", "a"] { assert !own_file(bad, "/home/x") }
+    assert !own_file("/etc/passwd", "") && !own_file("/etc/passwd", "/")
+}
+
+// Leftovers
+
+test "a folder is a leftover only when nothing installed answers to its name" {
+    let words: std.Set<str> = std.Set.new()
+    for w in ["firefox", "vlc", "obsstudio", "libreoffice", "spotify", "keepassxc"] { words.insert(w.clone()) }
+    for known in ["Firefox", "libreoffice4", "obs-studio", "org.keepassxc.KeePassXC", "Spotify Data", "abc", "keepass"] { assert answered(known, words) }
+    for gone in ["OldGameLauncher", "com.vendor.photoedit", "some-old-tool"] { assert !answered(gone, words) }
+    for shared in ["dconf", "gtk-3.0", "Trash", "keyrings", "fonts", "hypr", "event-sound-cache", "xdg-desktop-portal", "qt5ct", "systemd"] { assert common_folder(simple_name(shared)) }
+}
+
+// The pages
+
+priv fn page_app(mode: DeleteMode) -> App {
+    let a = tree_app(mode)
+    a.act(.Extra(.Show(.Leftovers)))
+    a.take(.Found { tab: .Leftovers, finds: [
+        Find { kind: .Leftover, title: "Old", detail: "", bytes: 5_000_000, spots: [Spot { path: "/x/.config/Old", identity: FolderId {} }] }
+        Find { kind: .Settings, title: "Settings", detail: "", names: ["old"] }
+    ] })
+    move a
+}
+
+priv fn clean_jobs(a: App) -> u64 {
+    let n: u64 = 0
+    for i in 0..a.outbox.jobs.len() { if a.outbox.jobs[i] is .Clean { .. } { n += 1 } }
+    n
+}
+
+test "a page looks once by itself, and nothing on it is checked at first" {
+    if !has_extras() { return }
+    let a = page_app(.Bin)
+    a.act(.Extra(.Show(.Cleanup)))
+    a.act(.Extra(.Show(.Leftovers)))
+    let looks: u64 = 0
+    for i in 0..a.outbox.jobs.len() { if a.outbox.jobs[i] is .Find(_) { looks += 1 } }
+    assert looks == 1 && a.page().checked() == 0 && a.page_bytes() == 5_000_000
+}
+
+test "nothing is cleaned without delete mode, a check and a review" {
+    if !has_extras() { return }
+    for mode in [DeleteMode.Off, .Bin] {
+        let a = page_app(mode)
+        a.act(.Extra(.Clean))
+        a.act(.Extra(.Review))
+        assert !a.page().reviewing && clean_jobs(a) == 0
+        a.act(.Extra(.Toggle(0)))
+        a.act(.Extra(.Clean))
+        assert clean_jobs(a) == 0
+        a.act(.Extra(.Review))
+        assert a.page().reviewing == (mode == .Bin)
+        // Back leaves the review only.
+        a.act(.Back)
+        assert !a.page().reviewing && a.extras.tab == .Leftovers
+        a.act(.Extra(.Clean))
+        assert clean_jobs(a) == 0
+        a.act(.Extra(.Review))
+        a.act(.Extra(.Clean))
+        a.act(.Extra(.Clean))
+        assert clean_jobs(a) == (if mode == .Bin { 1u64 } else { 0u64 })
+    }
+}
+
+test "a cleaning takes only what is checked, says how it went and looks again" {
+    if !has_extras() { return }
+    let a = page_app(.Bin)
+    a.act(.Extra(.Toggle(0)))
+    a.act(.Extra(.Review))
+    a.act(.Extra(.Clean))
+    let taken = 0u64
+    for i in 0..a.outbox.jobs.len() { if a.outbox.jobs[i] is .Clean { tab, finds } { assert tab == .Leftovers && finds.len() == 1 && finds[0].title == "Old"; taken += 1 } }
+    assert taken == 1
+    a.outbox.jobs = []
+    a.take(.Cleaned { tab: .Leftovers, outcome: Outcome { bytes: 5_000_000, count: 1 } })
+    assert a.page().note == "5 MB moved to the Trash." && a.page().in_bin && a.page().busy == .Looking && !a.page().reviewing
+    assert a.outbox.jobs.len() == 1 && a.outbox.jobs[0] is .Find(tab) && tab == .Leftovers
+}
+
+test "the paths of an entry can be shown and copied, and others do nothing" {
+    if !has_extras() { return }
+    let a = page_app(.Off)
+    a.outbox.jobs = []
+    a.act(.Extra(.Reveal { find: 0, at: 0 }))
+    assert a.outbox.jobs.len() == 1 && a.outbox.jobs[0] is .Desktop(.Reveal { path }) && path == "/x/.config/Old"
+    a.act(.Extra(.CopyPath { find: 0, at: 0 }))
+    assert a.outbox.clipboard is .Some(got) && got == "/x/.config/Old"
+    a.outbox.clipboard = .None
+    for (find, at) in [(0u64, 1u64), (1u64, 0u64), (7u64, 0u64)] { a.act(.Extra(.Reveal { find, at })); a.act(.Extra(.CopyPath { find, at })); a.act(.Extra(.Toggle(find + 7))); a.act(.Extra(.Expand(find + 7))) }
+    assert a.outbox.jobs.len() == 1 && a.outbox.clipboard.is_none()
+}
+
+test "picking a folder on the map goes back to the first page" {
+    if !has_extras() { return }
+    let a = page_app(.Bin)
+    let .Some(c) = cell_of(a, GAMMA) else { assert false; return }
+    a.act(.Map(.Press { x: c.place.drawn.x + c.place.drawn.w / 2.0, y: c.place.drawn.y + c.place.drawn.h / 2.0 }))
+    assert a.picked() == Option.Some(GAMMA) && a.extras.tab == .Cleanup
+}
+
+test "every page draws, also in the smallest window" {
+    if !has_extras() { return }
+    for tab in TABS {
+        for review in [false, true] {
+            let a = page_app(.Bin)
+            a.resize(900.0, 640.0)
+            a.act(.Extra(.Show(tab)))
+            a.take(.Found { tab, finds: [Find { kind: .Copies, title: "a very long name of a file that cannot fit into the row.bin", detail: "2 copies", bytes: 9, checked: true, spots: [Spot { path: "/x/a", identity: FolderId {} }, Spot { path: "/x/b", identity: FolderId {} }] }] })
+            a.act(.Extra(.Expand(0)))
+            if review { a.act(.Extra(.Review)) }
+            let scene = ui.Scene.open<Msg>(2048, a.window.w, a.window.h)
+            let sh = ui.Window.headless(.Dark)
+            assert !(scene.step_with(a, mut sh, ui.OutlineText {}, draw) is .Idle)
+        }
+    }
+}
+
+test "a path becomes an address that is safe between quotes" {
+    assert file_address("/home/x/My 'file' (1).txt") == "file:///home/x/My%20%27file%27%20%281%29.txt"
+    assert file_address("/a%b/ä") == "file:///a%25b/%C3%A4"
+}
+
+test "Shinku Plus never offers the releases of the original as an update" { assert !SELF_UPDATE }

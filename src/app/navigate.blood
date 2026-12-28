@@ -10,6 +10,8 @@ fn App.on_map(mut a: App, msg: MapMsg) {
         .Press { x, y } => a.press_at(x, y)
         .Release { x, y } => a.release(x, y)
     }
+    // The card of a picked folder is on the first page.
+    if a.choice is .Folder(_) { a.extras.tab = .Cleanup }
 }
 
 /// Shows `node`, a folder inside or around the one on the map, and zooms there.

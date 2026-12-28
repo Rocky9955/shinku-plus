@@ -201,7 +201,7 @@ test "the first breadcrumb drops the traced file" {
     assert a.map.focus == 0 && a.three_d.traced() == 3
     let scene = ui.Scene.open<Msg>(2048, a.window.w, a.window.h)
     let sh = ui.Window.headless(.Dark)
-    let x: f32 = if std.os.target_os() == 1 { 230.0 } else { 142.0 }
+    let x: f32 = if std.os.target_os() == 1 { 278.0 } else { 190.0 }
     for round in 0..2u64 {
         if round == 1 {
             a.act(.Map(.Go(1)))

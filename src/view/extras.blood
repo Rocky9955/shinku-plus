@@ -1,0 +1,178 @@
+/// The tabs of the panel, and the System, Duplicates and Leftovers pages.
+namespace shinku
+
+priv const FIND_H: f32 = 48.0
+
+/// More names than this say nothing.
+priv const NAMES_SHOWN: u64 = 60
+
+priv fn tabs_row(a: App, mut v: ui.View<Msg>, w: f32) {
+    v.row("tabs", ui.Box { w: .Fixed(w), h: .Fixed(28.0), gap: 4.0 }) { mut v =>
+        // The long names get more of the row, so that wide fonts fit too.
+        for t in TABS {
+            let share: f32 = match t { .Cleanup => 0.235, .System => 0.215, .Duplicates => 0.295, .Leftovers => 0.255 }
+            small_button(mut v, t.label(), t.label(), (w - 12.0) * share, 28.0, a.extras.tab == t, .Extra(.Show(t)))
+        }
+    }
+}
+
+/// What the page is about, in the place of the number of folders.
+priv fn page_lead(a: App) -> str {
+    let page = a.page()
+    match page.busy {
+        .Looking => return "Looking…"
+        .Cleaning => return "Cleaning…"
+        .None => {}
+    }
+    match a.extras.tab {
+        .System => "The system can do without"
+        .Duplicates => "In spare copies"
+        _ => "Maybe left by removed apps"
+    }
+}
+
+priv fn page_help(tab: Tab) -> str {
+    match tab {
+        .System => "Belongs to the system. Cleaning it asks for your password."
+        .Duplicates => "Identical files over 1 MB in the folders you see. The oldest copy always stays."
+        _ => "Only a guess: no installed app has this name. They can hold your own work, such as notes or saved games, so look inside first."
+    }
+}
+
+priv fn extras_panel(a: App, mut v: ui.View<Msg>, w: f32) {
+    let page = a.page()
+    if page.reviewing { page_review(a, mut v, w); return }
+    v.text_box("pageHelp", page_help(a.extras.tab), .Fixed(w), .Hug, font(mut v, 12.0, ui.FACE_REGULAR, 0.72))
+    gap(mut v, "helpGap", 12.0)
+    v.scroll("finds${a.extras.tab.ix()}", ui.Box { w: .Fixed(w), h: .Fill, gap: 5.0 }) { mut v =>
+        if page.finds.is_empty() && page.looked && page.busy == .None {
+            say(mut v, "nothing", "Nothing found. This is tidy.", 13.0, ui.FACE_MEDIUM, 0.9)
+        }
+        let most: u64 = 1
+        for f in page.finds { most = std.num.max(most, f.bytes) }
+        for i in 0..std.num.min(page.finds.len(), 200) { find_row(a, mut v, w, i, page.finds[i], most) }
+    }
+    page_note(a, mut v, w)
+    page_footer(a, mut v, w)
+}
+
+priv fn page_note(a: App, mut v: ui.View<Msg>, w: f32) {
+    let page = a.page()
+    if page.note == "" { return }
+    gap(mut v, "noteGap", 8.0)
+    v.text_box("pageNote", page.note, .Fixed(w), .Hug, font(mut v, 12.0, ui.FACE_MEDIUM, 0.9))
+    if page.in_bin {
+        gap(mut v, "binGap", 6.0)
+        small_button(mut v, "pageBin", "Open ${bin_name()}", 128.0, 26.0, false, .Folder(.OpenBin))
+    }
+}
+
+/// The way on: allow removing first, then review, then clean.
+priv fn page_footer(a: App, mut v: ui.View<Msg>, w: f32) {
+    let page = a.page()
+    gap(mut v, "footGap", 10.0)
+    v.row("pageFoot", ui.Box { w: .Fixed(w), gap: 8.0 }) { mut v =>
+        let count = page.checked()
+        if page.busy != .None { say(mut v, "busy", if page.busy == .Cleaning { "Cleaning…" } else { "Looking…" }, 13.0, ui.FACE_MEDIUM, 0.8); return }
+        small_button(mut v, "lookAgain", "Look again", 86.0, 34.0, false, .Extra(.Look))
+        if count == 0 { small_button(mut v, "noneChecked", "Check what can go", w - 94.0, 34.0, false, .Extra(.Review)); return }
+        let sum = if page.checked_bytes() > 0 { " · ${size_text(page.checked_bytes())}" } else { "" }
+        let style = danger(mut v, false, 1.0)
+        if a.removal.mode == .Off { v.button_box("allow", "Allow removing…", .Fixed(w - 94.0), .Fixed(34.0), style, .Removal(.ModePage)) }
+        else { v.button_box("toReview", "Review $count$sum", .Fixed(w - 94.0), .Fixed(34.0), style, .Extra(.Review)) }
+    }
+}
+
+/// One entry: a check box, what it is, and a red bar for its share of the largest one.
+priv fn find_row(a: App, mut v: ui.View<Msg>, w: f32, i: u64, f: Find, most: u64) {
+    v.col_ix(i, ui.Box { w: .Fixed(w), gap: 5.0 }) { mut v =>
+        let look = v.style(ui.Style { radius: 7.0, clip_children: true, bg: .Some(ink(SOLID, 1.0)), hover_bg: .Some(ink(LIFTED, 1.0)) })
+        v.stack("find", ui.Box { w: .Fixed(w), h: .Fixed(FIND_H), style: look }) { mut v =>
+            v.on_click(.Extra(.Expand(i)))
+            let share = (f.bytes.to_f64() / most.to_f64()).to_f32()
+            if f.bytes > 0 { let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(0.0, 0.0, std.num.max(3.0, w * share), FIND_H), radius: 7.0, fill: ink(if f.checked { 0xa81226 } else { 0x5a1420 }, 1.0) }) }
+            v.row("line", ui.Box { w: .Fixed(w), h: .Fixed(FIND_H), gap: 10.0, align: .Center, pad: ui.Insets.xy(11.0, 0.0) }) { mut v =>
+                find_check(mut v, i, f.checked)
+                let room = w - 125.0
+                v.col("words", ui.Box { w: .Fixed(room) }) { mut v =>
+                    say(mut v, "name", fit(mut v, f.title, room, ui.Font.sized(13.0, ui.FACE_MEDIUM), .Middle), 13.0, ui.FACE_MEDIUM, 1.0)
+                    say(mut v, "detail", fit(mut v, f.detail, room, ui.Font.sized(11.0, ui.FACE_REGULAR), .Middle), 11.0, ui.FACE_REGULAR, 0.76)
+                }
+                v.space()
+                if f.bytes > 0 { say(mut v, "size", size_text(f.bytes), 13.0, ui.FACE_MEDIUM, 0.95) }
+            }
+        }
+        if a.page().open == Option.Some(i) { find_content(a, mut v, w, i, f) }
+    }
+}
+
+priv fn find_check(mut v: ui.View<Msg>, i: u64, checked: bool) {
+    let style = v.style(ui.Style {
+        color: .Some(ink(DEEP, 1.0)), border_w: 1.0, border: .Some(ink(if checked { BONE } else { 0x9a878a }, 1.0))
+        bg: .Some(ink(if checked { BONE } else { SOLID }, 1.0)), hover_bg: .Some(ink(if checked { 0xffffff } else { 0x523037 }, 1.0))
+        ..pill(13.0, ui.FACE_SEMIBOLD, 5.0, 0.0, 0.0)
+    })
+    v.button_box("check", if checked { "✓" } else { "" }, .Fixed(20.0), .Fixed(20.0), style, .Extra(.Toggle(i)))
+}
+
+/// The paths of an entry, each with its two buttons, or the names of its packages.
+priv fn find_content(a: App, mut v: ui.View<Msg>, w: f32, i: u64, f: Find) {
+    v.col("content", ui.Box { w: .Fixed(w), gap: 4.0, pad: ui.Insets { left: 6.0, top: 2.0, right: 0.0, bottom: 8.0 } }) { mut v =>
+        for at in 0..f.spots.len() {
+            v.row_ix(at, ui.Box { w: .Fixed(w - 6.0), h: .Fixed(26.0), gap: 5.0, align: .Center }) { mut v =>
+                let stays = f.kind == .Copies && at == 0
+                let room = w - 116.0 - (if stays { 38.0 } else { 0.0 })
+                if stays { say(mut v, "stays", "Stays", 11.5, ui.FACE_SEMIBOLD, 1.0) }
+                v.row("where", ui.Box { w: .Fixed(room) }) { mut v => say(mut v, "path", fit(mut v, short_place(f.spots[at].path, a.removal.home), room, ui.Font.sized(11.5, ui.FACE_REGULAR), .Front), 11.5, ui.FACE_REGULAR, 0.8) }
+                v.space()
+                small_button(mut v, "show", "Show", 46.0, 24.0, false, .Extra(.Reveal { find: i, at }))
+                small_button(mut v, "copy", "Copy", 46.0, 24.0, false, .Extra(.CopyPath { find: i, at }))
+            }
+        }
+        if !f.names.is_empty() { v.text_box("names", names_text(f.names), .Fixed(w - 6.0), .Hug, font(mut v, 11.5, ui.FACE_REGULAR, 0.8)) }
+        else if f.spots.is_empty() { say(mut v, "more", f.detail, 11.5, ui.FACE_REGULAR, 0.8) }
+    }
+}
+
+fn names_text(names: Vec<str>) -> str {
+    let text = ""
+    for i in 0..std.num.min(names.len(), NAMES_SHOWN) { if i > 0 { text.push(", ") }; text.push(names[i]) }
+    if names.len() > NAMES_SHOWN { text.push(" and ${count_text(names.len() - NAMES_SHOWN)} more") }
+    move text
+}
+
+/// Everything that is checked, in full, before it goes.
+priv fn page_review(a: App, mut v: ui.View<Msg>, w: f32) {
+    let page = a.page()
+    say(mut v, "title", "Review", 21.0, ui.FACE_SEMIBOLD, 1.0)
+    gap(mut v, "titleGap", 6.0)
+    v.scroll("reviewed", ui.Box { w: .Fixed(w), h: .Fill, gap: 8.0 }) { mut v =>
+        for i in 0..page.finds.len() {
+            let f: view Find = page.finds[i]
+            if !f.checked { continue }
+            v.col_ix(i, ui.Box { w: .Fixed(w), gap: 2.0 }) { mut v =>
+                v.row("head", ui.Box { w: .Fixed(w) }) { mut v =>
+                    say(mut v, "name", fit(mut v, f.title, w - 80.0, ui.Font.sized(13.0, ui.FACE_SEMIBOLD), .Middle), 13.0, ui.FACE_SEMIBOLD, 1.0)
+                    v.space()
+                    if f.bytes > 0 { say(mut v, "size", size_text(f.bytes), 13.0, ui.FACE_MEDIUM, 0.82) }
+                }
+                find_content(a, mut v, w, i, f)
+            }
+        }
+    }
+    gap(mut v, "listGap", 10.0)
+    if page.busy == .Cleaning { say(mut v, "cleaning", if a.extras.tab == .System { "Cleaning. Your password may be asked for." } else { "Moving to the ${bin_name()}…" }, 13.0, ui.FACE_MEDIUM, 0.9); return }
+    let settings = for f in page.finds { if f.checked && f.kind == .Settings { break true } } else { false }
+    let system = a.extras.tab == .System
+    let warning = if system { "Asks for your password. This cannot be undone." }
+        else if settings { "Folders go to the ${bin_name()}. The settings of packages are gone for good." }
+        else { "Goes to the ${bin_name()}. You can restore it there." }
+    v.text_box("warning", warning, .Fixed(w), .Hug, font(mut v, 12.0, ui.FACE_MEDIUM, 0.9))
+    gap(mut v, "buttonGap", 8.0)
+    v.row("choice", ui.Box { w: .Fixed(w), gap: 8.0 }) { mut v =>
+        small_button(mut v, "back", "Back", 70.0, 34.0, false, .Back)
+        let sum = if page.checked_bytes() > 0 { " ${size_text(page.checked_bytes())}" } else { "" }
+        let style = danger(mut v, false, 1.0)
+        v.button_box("clean", if system { "Clean$sum" } else if settings { "Remove$sum" } else { "Move$sum to ${bin_name()}" }, .Fixed(w - 78.0), .Fixed(34.0), style, .Extra(.Clean))
+    }
+}

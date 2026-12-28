@@ -54,6 +54,7 @@ pub struct App {
     panel: Panel = Panel {}
     removal: RemovalState = RemovalState {}
     update: Update = Update {}
+    extras: Extras = Extras {}
     looks: Looks = Looks {}
     window: WindowSize = WindowSize {}
     outbox: Outbox = Outbox {}

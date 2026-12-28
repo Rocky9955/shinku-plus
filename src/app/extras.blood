@@ -1,0 +1,155 @@
+/// The System, Duplicates and Leftovers pages: looking, checking entries and cleaning them. Also which
+/// folders of the Cleanup page belong to open apps.
+namespace shinku
+
+@derive(Copy, Eq) pub enum Busy { None, Looking, Cleaning }
+
+pub struct Page {
+    finds: Vec<Find> = []
+    looked: bool = false
+    busy: Busy = .None
+    /// The checked entries are on the panel in full, before they go.
+    reviewing: bool = false
+    /// The entry that shows its paths or names.
+    open: Option<u64> = .None
+    /// How the last cleaning went, and whether something is in the Trash now.
+    note: str = ""
+    in_bin: bool = false
+}
+
+pub struct Extras {
+    tab: Tab = .Cleanup
+    /// By `Tab.ix`. The first one stays empty.
+    pages: Vec<Page> = [Page {}, Page {}, Page {}, Page {}]
+    /// The folders that open apps use.
+    open: std.Set<u32> = std.Set.new()
+    /// Something happened since the last look at the open apps, which was then.
+    stale: bool = false
+    seen_ns: u64 = 0
+}
+
+/// Looking at the open apps more often than this says nothing new.
+priv const LOOK_AGAIN_NS: u64 = 3_000_000_000
+
+/// The other pages look for what only Linux has.
+fn has_extras() -> bool { std.os.linux() }
+
+fn App.page(a: App) -> view Page { a.extras.pages[a.extras.tab.ix()] }
+
+fn Page.checked(p: Page) -> u64 {
+    let n: u64 = 0
+    for f in p.finds { if f.checked { n += 1 } }
+    n
+}
+
+fn Page.checked_bytes(p: Page) -> u64 {
+    let n: u64 = 0
+    for f in p.finds { if f.checked { n += f.bytes } }
+    n
+}
+
+/// What the large number counts.
+fn App.page_bytes(a: App) -> u64 {
+    if a.extras.tab == .Cleanup { return a.reclaimable() }
+    let n: u64 = 0
+    for f in a.page().finds { n += f.bytes }
+    n
+}
+
+/// Every message but a moving pointer can follow a look away from the window.
+fn App.extras_swallow(mut a: App, msg: Msg) -> bool {
+    a.extras.stale = true
+    if msg != .Back || a.extras.tab == .Cleanup { return false }
+    let i = a.extras.tab.ix()
+    if !a.extras.pages[i].reviewing { return false }
+    a.extras.pages[i].reviewing = false
+    true
+}
+
+fn App.on_extra(mut a: App, msg: ExtraMsg) {
+    if !has_extras() { return }
+    let i = a.extras.tab.ix()
+    match msg {
+        .Show(tab) => a.show_page(tab)
+        .Look => a.look()
+        .Expand(at) => if at < a.extras.pages[i].finds.len() { a.extras.pages[i].open = if a.extras.pages[i].open == Option.Some(at) { .None } else { .Some(at) } }
+        .Toggle(at) => if at < a.extras.pages[i].finds.len() && a.extras.pages[i].busy == .None {
+            a.extras.pages[i].finds[at].checked = !a.extras.pages[i].finds[at].checked
+            a.extras.pages[i].note = ""
+        }
+        .Review => if a.page().checked() > 0 && a.page().busy == .None && a.removal.mode != .Off { a.extras.pages[i].reviewing = true }
+        .Clean => a.clean()
+        .Reveal { find, at } => if a.spot_path(find, at) is .Some(path) { a.outbox.jobs.push(.Desktop(.Reveal { path: move path })) }
+        .CopyPath { find, at } => if a.spot_path(find, at) is .Some(path) { a.outbox.clipboard = .Some(move path) }
+    }
+}
+
+priv fn App.spot_path(a: App, find: u64, at: u64) -> Option<str> {
+    if find >= a.page().finds.len() || at >= a.page().finds[find].spots.len() { return .None }
+    .Some(a.page().finds[find].spots[at].path.clone())
+}
+
+priv fn App.show_page(mut a: App, tab: Tab) {
+    a.choice = .Nothing
+    a.extras.tab = tab
+    if tab != .Cleanup && !a.page().looked { a.look() }
+}
+
+/// Looks for the entries of the page again. What was checked before may not be there any more.
+priv fn App.look(mut a: App) {
+    let i = a.extras.tab.ix()
+    if i == 0 || a.extras.pages[i].busy != .None { return }
+    a.extras.pages[i].busy = .Looking
+    a.extras.pages[i].reviewing = false
+    a.extras.pages[i].open = .None
+    a.outbox.jobs.push(.Find(a.extras.tab))
+}
+
+fn App.found(mut a: App, tab: Tab, move finds: Vec<Find>) {
+    let i = tab.ix()
+    a.extras.pages[i].finds = move finds
+    a.extras.pages[i].busy = .None
+    a.extras.pages[i].looked = true
+}
+
+/// Cleans what was reviewed. Delete mode must be on, as for folders.
+priv fn App.clean(mut a: App) {
+    let i = a.extras.tab.ix()
+    if !a.page().reviewing || a.page().busy != .None || a.removal.mode == .Off { return }
+    let finds: Vec<Find> = []
+    for f in a.page().finds { if f.checked { finds.push(f.copy_of()) } }
+    if finds.is_empty() { return }
+    a.extras.pages[i].busy = .Cleaning
+    a.outbox.jobs.push(.Clean { tab: a.extras.tab, finds: move finds })
+}
+
+fn App.cleaned(mut a: App, tab: Tab, o: Outcome) {
+    let i = tab.ix()
+    let binned = tab != .System && o.bytes > 0
+    let done = if o.count == 0 { "" } else if tab == .System { "${size_text(o.bytes)} freed." } else if binned { "${size_text(o.bytes)} moved to the Trash." } else { "Removed." }
+    a.extras.pages[i].note = if o.problem == "" { done.clone() } else if done == "" { o.problem.clone() } else { "$done ${o.problem}" }
+    a.extras.pages[i].in_bin = binned
+    a.extras.pages[i].reviewing = false
+    a.extras.pages[i].open = .None
+    a.extras.pages[i].finds = []
+    a.extras.pages[i].busy = .Looking
+    a.outbox.jobs.push(.Find(tab))
+}
+
+/// Asks which apps are open, when that can have changed.
+pub fn App.see_open(mut a: App, now_ns: u64) {
+    if !has_extras() || !a.extras.stale || !a.idle() || now_ns < a.extras.seen_ns + LOOK_AGAIN_NS && a.extras.seen_ns != 0 { return }
+    a.extras.stale = false
+    a.extras.seen_ns = now_ns
+    a.outbox.jobs.push(.SeeOpen)
+}
+
+/// Locks the folders that open apps use, and unchecks them.
+pub fn App.mark_open(mut a: App, running: Running) {
+    let open: std.Set<u32> = std.Set.new()
+    for it in a.disk.items { if !it.removed && it.kind != .Tree && running.uses(a.disk.path(it.node), a.removal.home) { open.insert(it.node) } }
+    a.extras.open = move open
+    if a.idle() { a.keep_removable() }
+}
+
+fn App.is_open(a: App, node: u32) -> bool { a.extras.open.contains(node) }

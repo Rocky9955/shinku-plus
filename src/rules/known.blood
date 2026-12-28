@@ -13,6 +13,9 @@ namespace shinku
 /// Only list what an app makes or downloads again by itself. Profiles, saved games, messages, offline
 /// databases (IndexedDB, Local Storage), local history and login data never belong here.
 priv const KNOWN: str = """
+# Compilers
+.cache/blood | app | Blood | The next build makes it again
+
 # Browsers. The cache folders that every Chromium app has are at the end.
 optguideondevicemodel | app | | The AI model of the browser. It downloads it again when needed
 component_crx_cache | app | | The browser downloads it again

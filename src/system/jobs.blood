@@ -6,7 +6,7 @@ namespace shinku
 priv const EXPLORER: str = "C:\\Windows\\explorer.exe"
 
 /// Runs jobs until the channel closes.
-fn work_off(jobs: std.sync.Channel<Job>, results: std.sync.Channel<Done>, home: str, own: str) needs { std.sys.Process, std.sys.Fs, std.os.Libc, Folder, Remover } {
+fn work_off(jobs: std.sync.Channel<Job>, results: std.sync.Channel<Done>, home: str, own: str) needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.os.Libc, Folder, Remover } {
     loop {
         let job = try { jobs.recv()? } catch { std.sync.ChannelClosed {} => break }
         match job {
@@ -17,8 +17,29 @@ fn work_off(jobs: std.sync.Channel<Job>, results: std.sync.Channel<Done>, home: 
             // Exactly one answer each: the removal of many folders counts them.
             .Remove { node, path, identity, forever } => { let _ = results.try_send(.Removed { node, problem: remove_folder(usual_path(path), identity, forever, home, own) }) }
             .Desktop(job) => do_on_desktop(move job)
+            .SeeOpen => { let _ = results.try_send(.Open(see_running(home))) }
+            .Find(tab) => { let _ = results.try_send(.Found { tab, finds: find_for(tab, home, own, seconds_now(), { => jobs.is_closed() }) }) }
+            .Clean { tab, finds } => {
+                let outcome = match tab {
+                    .System => clean_system(finds, seconds_now())
+                    .Duplicates => clean_copies(finds, home)
+                    .Leftovers => clean_leftovers(finds, home, own, seconds_now())
+                    .Cleanup => Outcome {}
+                }
+                let _ = results.try_send(.Cleaned { tab, outcome: move outcome })
+            }
         }
         continue()
+    }
+}
+
+/// What a page lists. `stopped` ends a long search early.
+fn find_for(tab: Tab, home: str, own: str, now: u32, stopped: () -> bool) -> Vec<Find> needs { std.sys.Process, std.sys.Fs } {
+    match tab {
+        .Cleanup => []
+        .System => find_system(now)
+        .Duplicates => find_duplicates(home, stopped)
+        .Leftovers => find_leftovers(home, own, now)
     }
 }
 
@@ -36,29 +57,67 @@ priv fn reveal_path(path: str) needs { std.sys.Process } {
     if std.os.target_os() == 2 { let _ = run_tool(EXPLORER, ["/select,", path.clone()]) }
     else if std.os.target_os() == 1 { let _ = run_tool("/usr/bin/open", ["-R", path.clone()]) }
     else if path.starts_with("/") {
+        if show_in_file_manager(path) { return }
         // xdg-open cannot select, so it opens the folder around it.
         let parent = std.path.parent(path) ?? "/"
         if parent.contains("\u{FFFD}") { return }
         // With the slash it can only open a folder, never a file.
         if !parent.ends_with("/") { parent.push("/") }
-        let _ = run_tool("xdg-open", [move parent])
+        start_tool("xdg-open", [move parent])
     }
+}
+
+/// Asks the file manager to open the folder around `path` with it selected. Nemo, Nautilus, Dolphin,
+/// Thunar and others answer to this name.
+priv fn show_in_file_manager(path: str) -> bool needs { std.sys.Process } {
+    if path.contains("\u{FFFD}") { return false }
+    run_tool("gdbus", ["call", "--session", "--timeout", "20", "--dest", "org.freedesktop.FileManager1", "--object-path", "/org/freedesktop/FileManager1", "--method", "org.freedesktop.FileManager1.ShowItems", "['${file_address(path)}']", ""]) == ""
+}
+
+/// The path as an address. Only plain characters are left in it, so it is safe between quotes.
+fn file_address(path: str) -> str {
+    let hex = "0123456789ABCDEF"
+    let out = "file://"
+    for i in 0..path.len() {
+        let c = path.byte(i)
+        if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '/' || c == '.' || c == '-' || c == '_' || c == '~' { out.push(path[i..i + 1]); continue }
+        let (high, low) = ((c / 16).to_u64(), (c % 16).to_u64())
+        out.push("%")
+        out.push(hex[high..high + 1])
+        out.push(hex[low..low + 1])
+    }
+    move out
+}
+
+/// Starts a program and does not wait: some file managers only return when their window closes.
+priv fn start_tool(program: str, args: Vec<str>) needs { std.sys.Process } {
+    let cmd = std.sys.command(program)
+    for a in args { std.sys.arg(mut cmd, a) }
+    let alone = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: true, reset_sigpipe: true, detached: true }
+    try {
+        let child = std.sys.spawn_io(cmd, alone)?
+        if (move child).detach() is .Err(failed) { let std.sys.IoDetachError { child: left, error: _ } = move failed; (move left).abort() }
+    } catch { std.sys.IoError { .. } => {} }
 }
 
 priv fn open_folder(path: str) needs { std.sys.Process } {
     if std.os.target_os() == 2 { let _ = run_tool(EXPLORER, [path.clone()]) }
+    else if std.os.linux() {
+        // With the slash it can only open a folder, never a file.
+        if path.starts_with("/") && !path.contains("\u{FFFD}") { start_tool("xdg-open", [if path.ends_with("/") { path.clone() } else { "$path/" }]) }
+    }
     else { let _ = run_tool("/usr/bin/open", ["-a", "Finder", path.clone()]) }
 }
 
 priv fn open_page(address: str) needs { std.sys.Process } {
     let program = if std.os.target_os() == 2 { EXPLORER } else if std.os.target_os() == 1 { "/usr/bin/open" } else { "xdg-open" }
-    let _ = run_tool(program, [address.clone()])
+    if std.os.linux() { start_tool(program, [address.clone()]) } else { let _ = run_tool(program, [address.clone()]) }
 }
 
 priv fn open_bin() needs { std.sys.Process } {
     if std.os.target_os() == 2 { let _ = run_tool(EXPLORER, ["shell:RecycleBinFolder"]) }
     else if std.os.target_os() == 1 { let _ = run_tool("/usr/bin/osascript", ["-e", "tell application \"Finder\"", "-e", "open trash", "-e", "activate", "-e", "end tell"]) }
-    else { let _ = run_tool("xdg-open", ["trash:///"]) }
+    else { start_tool("xdg-open", ["trash:///"]) }
 }
 
 /// Runs a program without a shell. Returns what went wrong, or nothing.

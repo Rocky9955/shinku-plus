@@ -100,7 +100,7 @@ priv fn App.advance_zoom(mut a: App, dt: f32) -> bool {
 
 /// The large number runs after the true one, and snaps when they are a few megabytes apart.
 priv fn App.advance_total(mut a: App, dt: f32) -> bool {
-    let end = a.reclaimable().to_f64()
+    let end = a.page_bytes().to_f64()
     if (end - a.looks.total).abs() > 5.0e6 {
         a.looks.total += (end - a.looks.total) * (1.0 - std.f64.exp(-6.0 * dt.to_f64()))
         true
